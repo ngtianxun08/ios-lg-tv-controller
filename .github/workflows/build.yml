@@ -1,0 +1,57 @@
+name: Build
+
+on:
+  push:
+  workflow_dispatch:
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Show toolchain
+        run: |
+          sw_vers; xcodebuild -version; swift --version; ls -d /Applications/Xcode*
+          xcrun simctl list runtimes
+          xcrun simctl list devices available | grep -i iphone
+          ifconfig | grep -E '^[a-z]|inet '
+          (lsof -nP -iTCP:3000 -iTCP:3001 -sTCP:LISTEN || echo "3000/3001 free")
+
+      - name: Pick a simulator
+        id: sim
+        run: |
+          udid=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          devices = [d for group in json.load(sys.stdin)["devices"].values() for d in group]
+          phones = [d for d in devices if "iPhone" in d["name"]]
+          phones.sort(key=lambda d: ("Pro Max" in d["name"], d["name"]))
+          print(phones[-1]["udid"], file=sys.stdout)
+          print("Using", phones[-1]["name"], file=sys.stderr)')
+          echo "udid=$udid" >> "$GITHUB_OUTPUT"
+
+      - name: Test
+        run: |
+          set -o pipefail
+          xcodebuild test -project AirRemote.xcodeproj -scheme AirRemote \
+            -destination "id=${{ steps.sim.outputs.udid }}" \
+            -resultBundlePath build/Tests.xcresult | tee build.log | grep -E '^(Test|◇|✔|✘|.*error:|.*warning:|\*\*)' || (tail -80 build.log; exit 1)
+
+      - name: Export screenshots
+        if: always()
+        run: xcrun xcresulttool export attachments --path build/Tests.xcresult --output-path build/screenshots
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: screenshots
+          path: build/screenshots
