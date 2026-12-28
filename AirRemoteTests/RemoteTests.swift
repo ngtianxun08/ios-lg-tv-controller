@@ -45,6 +45,20 @@ struct RemoteTests {
         #expect(saved.macAddresses == ["A0:B1:C2:D3:E4:F5", "A0:B1:C2:D3:E4:F6"])
     }
 
+    @Test func doesNotAskTwiceWhenTheUserComesBackWhileTheTVAsks() async throws {
+        tv.viewer = .looksAway
+        let remote = try await makeRemote()
+        defer { remote.suspend() }
+        remote.select(host: "10.0.0.7")
+        try await expect { remote.status == .awaitingApproval(.prompt) }
+
+        // The connection was kept, so there is nothing to resume.
+        remote.resume()
+        tv.answerPrompt(true)
+        try await expect { remote.status == .connected }
+        #expect(tv.registrations == 1)
+    }
+
     @Test func remembersTheTVAndDoesNotAskAgain() async throws {
         let tv = tv
         let defaults = UserDefaults(suiteName: "RemoteTests-\(UUID().uuidString)")!

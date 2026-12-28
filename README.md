@@ -85,7 +85,7 @@ bundle ID is taken, change it to one of your own. GitHub builds the app with Xco
 2. On the TV, turn on LG Connect Apps, or Mobile TV On, in the network settings. Many models have it on already.
 3. Open Air Remote, tap Find TV and allow access to the local network.
 4. Choose your TV and accept the request that appears on its screen. If the TV's own remote is lost, choose to use a
-   code instead.
+   code instead, or accept with another remote app within half a minute.
 
 The app connects by itself from then on, also after the router gives the TV a new address.
 

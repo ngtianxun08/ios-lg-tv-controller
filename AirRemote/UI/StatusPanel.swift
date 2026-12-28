@@ -29,8 +29,10 @@ struct StatusPanel: View {
                 Button("Cancel") { remote.cancelPairing() }.buttonStyle(QuietButtonStyle())
 
             case .awaitingApproval(.prompt):
-                text("tv.badge.wifi", "Look at your TV", "Choose Accept on the TV to let this iPhone control it.")
-                Button("The TV's Remote Isn't Here") { remote.pairWithPIN() }.buttonStyle(QuietButtonStyle())
+                text(
+                    "tv.badge.wifi", "Look at your TV",
+                    "Choose Accept on the TV to let this iPhone control it. If its remote isn't at hand, use a code.")
+                Button("Use a Code Instead") { remote.pairWithPIN() }.buttonStyle(QuietButtonStyle())
                 Button("Cancel") { remote.cancelPairing() }.buttonStyle(QuietButtonStyle())
 
             case .awaitingApproval(.pin):

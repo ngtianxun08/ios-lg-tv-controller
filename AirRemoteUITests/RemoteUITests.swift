@@ -42,6 +42,25 @@ final class RemoteUITests: XCTestCase {
         waitUntilConnected()
     }
 
+    /// Whoever doesn't have the TV's remote may accept with another remote app on the same phone.
+    func testKeepsAskingWhileAnotherAppIsOpen() {
+        tv.viewer = .looksAway
+        launch(isPaired: false)
+        tap("Find TV")
+        waitFor(element(startingWith: tvName, .button))
+        element(startingWith: tvName, .button).tap()
+        waitFor(element(startingWith: "Look at your TV"))
+
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 10))
+        pause(8)
+        tv.answerPrompt(true)
+        pause(1)
+        app.activate()
+        waitUntilConnected()
+        XCTAssertEqual(tv.registrations, 1, "The TV had to ask again.")
+    }
+
     func testPairsWithACodeAtAnAddress() {
         tv.viewer = .declines
         launch(isPaired: false)

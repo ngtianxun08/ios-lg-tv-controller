@@ -67,9 +67,7 @@ struct RemoteScreen: View {
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .onChange(of: remote.status) { _, status in
             // The viewer may have to look for the TV's remote before they can accept.
-            var isPairing = false
-            if case .awaitingApproval = status { isPairing = true }
-            ScreenSleep.prevent(isPairing, for: "pairing")
+            ScreenSleep.prevent(status.isAwaitingApproval, for: "pairing")
         }
     }
 

@@ -18,6 +18,10 @@ final class Remote {
         case waking
         case off
         case failed(ConnectionError)
+
+        var isAwaitingApproval: Bool {
+            if case .awaitingApproval = self { true } else { false }
+        }
     }
 
     private(set) var status = Status.noTV
