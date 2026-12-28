@@ -99,7 +99,7 @@ final class RemoteUITests: XCTestCase {
         tap("Help")
         waitFor(element(startingWith: "Hold a finger on the screen"))
         snapshot("06 Help")
-        tapBeside()
+        tapBeside(height: 0.8)
         waitUntilGone(element(startingWith: "Hold a finger on the screen"))
     }
 
@@ -109,7 +109,7 @@ final class RemoteUITests: XCTestCase {
         tap("D-Pad")
         waitFor(app.buttons["OK"])
         snapshot("07 Remote")
-        for key in ["Up", "Left", "OK", "Right", "Down"] { app.buttons[key].tap() }
+        for key in ["Up", "Left", "OK", "Right", "Down"] { tapMiddle(of: app.buttons[key]) }
         let presses = ["UP", "LEFT", "ENTER", "RIGHT", "DOWN"].map { "type:button\nname:\($0)\n\n" }
         wait { self.tv.pointerFrames.suffix(5) == presses }
 
@@ -266,9 +266,15 @@ final class RemoteUITests: XCTestCase {
             .press(forDuration: 0.05, thenDragTo: end)
     }
 
+    /// Where a finger would go. `tap()` picks a corner of keys that aren't rectangles, which belongs to another key.
+    private func tapMiddle(of element: XCUIElement) {
+        element.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+    }
+
     /// Closes a popover or a small sheet by tapping what is behind it.
-    private func tapBeside() {
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.17)).tap()
+    /// - Parameter height: A place it doesn't cover, from 0 at the top of the screen to 1 at the bottom.
+    private func tapBeside(height: Double = 0.17) {
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: height)).tap()
     }
 
     private func waitFor(_ element: XCUIElement, timeout: TimeInterval = 20, line: UInt = #line) {
