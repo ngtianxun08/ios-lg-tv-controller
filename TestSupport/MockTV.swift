@@ -18,6 +18,10 @@ final class MockTV: @unchecked Sendable {
     var refusesSignedManifest = false
     var hasPowerService = true
     var ignoresTurnOff = false
+    /// Whether its headphones are switched on and close enough to connect.
+    var headphonesAreInReach = true
+    /// Older TVs only tell which headphones there are when asked.
+    var announcesHeadphones = true
     /// Where the app can reach this TV, for the pointer socket.
     var baseURL = "wss://127.0.0.1:3001"
     /// The only address this TV answers at. Nil means any.
@@ -37,6 +41,7 @@ final class MockTV: @unchecked Sendable {
     private var power = "Active"
     private var volume = 12
     private var isMuted = false
+    private var _headphonesAreConnected = false
     private var foregroundApp = "com.webos.app.home"
     private var apps = MockTV.installedApps
 
@@ -52,6 +57,9 @@ final class MockTV: @unchecked Sendable {
         ("HDMI_3", "HDMI 3", "com.webos.app.hdmi3", false),
     ]
 
+    /// Paired with this TV.
+    static let headphones = (address: "38:18:4c:00:00:01", name: "WH-1000XM5")
+
     // MARK: Looking inside
 
     var requests: [Request] { lock.withLock { _requests } }
@@ -59,6 +67,7 @@ final class MockTV: @unchecked Sendable {
     var registrations: Int { requests.filter { $0.uri == "register" }.count }
     var wakeUps: Int { lock.withLock { _wakeUps } }
     var level: Int { lock.withLock { volume } }
+    var headphonesAreConnected: Bool { lock.withLock { _headphonesAreConnected } }
     /// What is in the TV's text field.
     var text: String { lock.withLock { _text } }
     var foregroundAppID: String { lock.withLock { foregroundApp } }
@@ -157,6 +166,7 @@ final class MockTV: @unchecked Sendable {
         private let send: @Sendable (String) -> Void
         private let close: @Sendable () -> Void
         private var isRegistered = false
+        private var permissions: Set<String> = []
         /// The registration that waits for the viewer.
         private var openPrompt: String?
 
@@ -219,6 +229,7 @@ final class MockTV: @unchecked Sendable {
 
         private func register(_ id: String, _ payload: [String: Any]) {
             let manifest = payload["manifest"] as? [String: Any] ?? [:]
+            permissions = Set(manifest["permissions"] as? [String] ?? [])
             if tv._isStartingUp { return fail(id, "500 internal error") }
             if tv.refusesSignedManifest, manifest["signatures"] != nil {
                 return fail(id, "403 forbidden: blacklisted certificate detected")
@@ -252,11 +263,18 @@ final class MockTV: @unchecked Sendable {
 
         private func subscribe(_ id: String, _ uri: String) {
             guard isRegistered else { return fail(id, "401 insufficient permissions (not registered)") }
+            guard mayUse(uri) else { return fail(id, "401 insufficient permissions") }
+            if uri.contains("btaudiosrc"), !tv.announcesHeadphones { return fail(id, "500 Application error") }
             guard let value = tv.value(of: String(uri.dropFirst("ssap://".count))) else {
                 return fail(id, "404 no such service or method")
             }
             subscriptions[id] = uri
             reply(id, value.merging(["subscribed": true]) { $1 })
+        }
+
+        /// Real TVs check every service. Bluetooth is the one that remotes usually don't ask for.
+        private func mayUse(_ uri: String) -> Bool {
+            !uri.contains("btaudiosrc") || permissions.contains("CONTROL_BLUETOOTH")
         }
 
         private func handle(_ id: String, _ uri: String, _ payload: [String: Any]) {
@@ -276,6 +294,7 @@ final class MockTV: @unchecked Sendable {
                 return answerPrompt(true)
             }
             guard isRegistered else { return fail(id, "401 insufficient permissions (not registered)") }
+            guard mayUse(uri) else { return fail(id, "401 insufficient permissions") }
             if let value = tv.value(of: service) { return reply(id, value) }
             switch tv.perform(service, payload) {
             case .done(let result): reply(id, result)
@@ -307,6 +326,11 @@ final class MockTV: @unchecked Sendable {
             return ["devices": Self.inputs.map { id, label, app, connected in
                 ["id": id, "label": label, "appId": app, "connected": connected, "port": 1] as [String: Any]
             }]
+        case "com.webos.service.btaudiosrc/getPairedDevices":
+            return ["devices": [[
+                "address": Self.headphones.address, "name": Self.headphones.name, "type": "bt_audio",
+                "state": _headphonesAreConnected ? "connected" : "disconnected",
+            ]]]
         case "com.webos.service.ime/registerRemoteKeyboard":
             return ["currentWidget": ["focus": isFocused, "contentType": "text", "hiddenText": false]]
         case "com.webos.service.connectionmanager/getinfo":
@@ -341,6 +365,11 @@ final class MockTV: @unchecked Sendable {
             open(input.2)
         case "audio/setVolume": volume = payload["volume"] as? Int ?? volume; announce("audio/getVolume")
         case "audio/setMute": isMuted = payload["mute"] as? Bool ?? isMuted; announce("audio/getVolume")
+        case "com.webos.service.btaudiosrc/connect", "com.webos.service.btaudiosrc/disconnect":
+            guard payload["address"] as? String == Self.headphones.address else { return .refused("no such device") }
+            _headphonesAreConnected = service.hasSuffix("/connect") && headphonesAreInReach
+            announce("com.webos.service.btaudiosrc/getPairedDevices")
+        case "com.webos.service.apiadapter/audio/changeSoundOutput": break
         case "com.webos.service.ime/insertText":
             guard isFocused else { return .refused("no text field") }
             _text += payload["text"] as? String ?? ""

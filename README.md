@@ -8,7 +8,8 @@ An iPhone remote for LG webOS TVs. It talks to the TV directly over your Wi-Fi, 
 - **Apps** opens any installed app or switches the input.
 - **Voice** understands "volume up", "open Netflix", "HDMI 1" or "turn off". Anything else is typed or searched for.
   iOS turns your speech into text and may use Apple's servers for that.
-- **Shortcuts** at the top hold up to five apps, inputs or keys. Tap the pencil to change them.
+- **Shortcuts** at the top hold up to five apps, inputs, keys or Bluetooth headphones that are paired with the TV. Tap
+  the pencil to change them.
 
 Needs an iPhone with iOS 17 or later and an LG TV with webOS (2014 or later).
 

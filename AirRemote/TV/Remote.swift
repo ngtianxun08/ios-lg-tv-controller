@@ -28,7 +28,7 @@ final class Remote {
     private(set) var tv: SavedTV?
     private(set) var savedTVs: [SavedTV] { didSet { store.tvs = savedTVs } }
     private(set) var state = TVState()
-    /// Something that didn't work, to be shown briefly.
+    /// Something to tell the user briefly, usually what didn't work.
     var notice: String?
 
     @ObservationIgnored private(set) var connection: TVConnection?
@@ -36,6 +36,8 @@ final class Remote {
     @ObservationIgnored var wakeLimit = Duration.seconds(25)
     /// How long a TV may claim to be on after it was asked to turn off.
     @ObservationIgnored var shutdownLimit = Duration.seconds(8)
+    /// How long the TV may take to connect headphones. Its own menu waits as long.
+    @ObservationIgnored var bluetoothLimit = Duration.seconds(30)
 
     @ObservationIgnored private let connector: TVConnector
     @ObservationIgnored private let sendWakeUp: @Sendable (SavedTV) async -> Void
@@ -275,6 +277,7 @@ final class Remote {
         (SSAPURI.keyboard, { $0.apply(keyboard: $1) }),
         (SSAPURI.launchPoints, { $0.apply(launchPoints: $1) }),
         (SSAPURI.inputs, { $0.apply(inputs: $1) }),
+        (SSAPURI.bluetoothDevices, { $0.apply(bluetooth: $1) }),
     ]
 
     func receive(_ payload: JSON, from source: TVConnection, _ apply: (inout TVState, JSON) -> Void) {

@@ -69,6 +69,17 @@ import Testing
         #expect(!state.isTextFieldFocused)
     }
 
+    @Test func readsHeadphones() throws {
+        var state = TVState()
+        state.apply(bluetooth: ["subscribed": true, "devices": [
+            ["address": "38:18:4c:00:00:01", "name": "WH-1000XM5", "type": "bt_audio", "state": "connected"],
+            ["address": "38:18:4c:00:00:02", "name": "Kitchen", "type": "bt_audio", "state": "connecting"],
+            ["address": "38:18:4c:00:00:03", "name": "Rear Speakers", "display": false],
+        ]])
+        #expect(state.bluetoothDevices.map(\.title) == ["WH-1000XM5", "Kitchen"])
+        #expect(state.bluetoothDevices.map(\.isConnected) == [true, false])
+    }
+
     @Test func wakeAddressesLeaveOutWiFiDirect() throws {
         let info = try JSON(parsing: """
             {"wiredInfo":{"macAddress":"a8:23:fe:00:00:01"},"wifiInfo":{"macAddress":"a8:23:fe:00:00:02"},
@@ -86,8 +97,9 @@ import Testing
     }
 
     @Test func shortcutsSurviveBeingSaved() throws {
-        let saved = try JSONEncoder().encode(Shortcut.builtIn)
-        #expect(try JSONDecoder().decode([Shortcut].self, from: saved) == Shortcut.builtIn)
+        let shortcuts = Shortcut.builtIn + [Shortcut("WH-1000XM5", .bluetooth("38:18:4c:00:00:01"))]
+        let saved = try JSONEncoder().encode(shortcuts)
+        #expect(try JSONDecoder().decode([Shortcut].self, from: saved) == shortcuts)
         #expect(Set(Shortcut.builtIn.map(\.id)).count == Shortcut.builtIn.count)
         #expect(Shortcut.defaults.count <= Shortcut.limit)
     }

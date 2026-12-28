@@ -423,6 +423,40 @@ struct RemoteTests {
         #expect(remote.notice == nil)
     }
 
+    // MARK: Headphones
+
+    @Test(arguments: [true, false])
+    func aShortcutConnectsHeadphonesAndDisconnectsThem(tvAnnouncesThem: Bool) async throws {
+        tv.announcesHeadphones = tvAnnouncesThem
+        let remote = try await makeRemote(paired: true)
+        defer { remote.suspend() }
+        try await expect { remote.state.bluetoothDevices.count == 1 }
+        let shortcut = Shortcut(try #require(remote.state.bluetoothDevices.first))
+        #expect(shortcut.title == MockTV.headphones.name)
+        #expect(!remote.isOn(shortcut))
+
+        remote.run(shortcut)
+        try await expect { !tv.calls(to: "com.webos.service.apiadapter/audio/changeSoundOutput").isEmpty }
+        #expect(tv.calls(to: "com.webos.service.apiadapter/audio/changeSoundOutput") == [#"{"output":"bt_soundbar"}"#])
+        #expect(tv.headphonesAreConnected)
+        #expect(remote.isOn(shortcut))
+
+        remote.run(shortcut)
+        try await expect { !remote.isOn(shortcut) }
+        #expect(!tv.headphonesAreConnected)
+    }
+
+    @Test func saysSoWhenHeadphonesDoNotConnect() async throws {
+        tv.headphonesAreInReach = false
+        let remote = try await makeRemote(paired: true)
+        defer { remote.suspend() }
+        remote.bluetoothLimit = .seconds(1)
+        try await expect { remote.state.bluetoothDevices.count == 1 }
+        remote.run(Shortcut(try #require(remote.state.bluetoothDevices.first)))
+        try await expect { remote.notice?.contains("didn't connect") == true }
+        #expect(tv.calls(to: "com.webos.service.apiadapter/audio/changeSoundOutput").isEmpty)
+    }
+
     // MARK: Several TVs
 
     @Test func forgettingTheCurrentTVDisconnects() async throws {

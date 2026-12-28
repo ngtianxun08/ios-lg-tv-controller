@@ -4,6 +4,8 @@ struct Shortcut: Codable, Hashable, Identifiable, Sendable {
         case key(RemoteKey)
         case app(String)
         case input(String)
+        /// Headphones or a speaker, by Bluetooth address.
+        case bluetooth(String)
         case power
         case screenOff
     }
@@ -20,12 +22,14 @@ struct Shortcut: Codable, Hashable, Identifiable, Sendable {
 
     init(_ app: TVApp) { self.init(app.title, .app(app.id)) }
     init(_ input: TVInput) { self.init(input.title, .input(input.id)) }
+    init(_ device: BluetoothDevice) { self.init(device.title, .bluetooth(device.id)) }
 
     /// Shown instead of the title. Apps and inputs are recognised by name.
     var symbol: String? {
         switch action {
         case .key(let key): key.symbol
         case .app, .input: nil
+        case .bluetooth: "headphones"
         case .power: "power"
         case .screenOff: "moon"
         }

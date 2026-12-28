@@ -1,9 +1,12 @@
+import os
+
 /// Requests and subscriptions over one WebSocket to the TV.
 ///
 /// A client lives as long as its connection. Reconnecting means making a new one.
 actor SSAPClient {
     /// LG TVs don't repeat the ID of a hello in their answer, so it is recognized by its kind.
     private static let helloID = "hello"
+    private static let log = Logger(subsystem: "AirRemote", category: "TV")
 
     private let socket: any MessageSocket
     private var inboxes: [String: AsyncStream<SSAPMessage>.Continuation] = [:]
@@ -78,17 +81,33 @@ actor SSAPClient {
 
     @discardableResult
     func request(_ uri: String, _ payload: JSON = [:], timeout: Duration = .seconds(10)) async throws -> JSON {
-        try await firstReply(to: .request, uri, payload, timeout: timeout).result()
+        let reply = try await firstReply(to: .request, uri, payload, timeout: timeout)
+        return try result(of: reply, from: uri)
     }
 
     /// Calls `handle` with the current value and every later change until the
-    /// connection closes. Returns early if the TV doesn't offer this.
+    /// connection closes, or only with the current value if the TV doesn't offer changes.
     func follow(_ uri: String, handle: @Sendable (JSON) async -> Void) async {
         guard let replies = try? await exchange(.subscribe, uri) else { return }
+        var isFirst = true
         for await reply in replies {
             // Individual updates may be errors, for example while an app is closing.
-            guard let payload = try? reply.result() else { continue }
-            await handle(payload)
+            if let payload = try? result(of: reply, from: uri) {
+                await handle(payload)
+            } else if isFirst, let payload = try? await request(uri) {
+                await handle(payload)
+            }
+            isFirst = false
+        }
+    }
+
+    /// Notes what the TV refused. Which services and permissions exist differs from TV to TV.
+    private func result(of reply: SSAPMessage, from uri: String) throws -> JSON {
+        do {
+            return try reply.result()
+        } catch {
+            Self.log.error("\(uri, privacy: .public): \(String(describing: error), privacy: .public)")
+            throw error
         }
     }
 

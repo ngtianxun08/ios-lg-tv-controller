@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The user's favourite apps, inputs and keys, one tap away.
+/// The user's favourite apps, inputs, keys and headphones, one tap away.
 struct ShortcutRow: View {
     @Environment(Remote.self) private var remote
     private let preferences = Preferences()
@@ -16,10 +16,12 @@ struct ShortcutRow: View {
                     remote.run(shortcut)
                 } label: {
                     label(for: shortcut)
+                        .foregroundStyle(remote.isOn(shortcut) ? Theme.rose : Theme.ink)
                         .frame(maxWidth: .infinity, minHeight: 56)
                         .contentShape(.rect)
                 }
                 .accessibilityLabel(shortcut.title)
+                .accessibilityAddTraits(remote.isOn(shortcut) ? .isSelected : [])
             }
             if preferences.shortcuts.items.isEmpty {
                 Text("Add shortcuts with the pencil.")
@@ -77,7 +79,21 @@ struct ShortcutEditor: View {
                 } header: {
                     Text("Shown")
                 } footer: {
-                    Text("Up to \(Shortcut.limit). Drag to reorder.")
+                    Text(isFull
+                        ? "All \(Shortcut.limit) places are taken. Remove a shortcut to add another one."
+                        : "Up to \(Shortcut.limit). Drag to reorder.")
+                }
+                if remote.state.bluetoothDevices.isEmpty {
+                    Section("Bluetooth") {
+                        Text("""
+                            Headphones and speakers that are paired with the TV appear here while it is on. If yours \
+                            don't, remove the TV in Settings and add it again. This renews the permission.
+                            """)
+                            .font(.footnote)
+                            .foregroundStyle(Theme.faintInk)
+                    }
+                } else {
+                    choices("Bluetooth", remote.state.bluetoothDevices.map(Shortcut.init))
                 }
                 choices("Keys", Shortcut.builtIn)
                 choices("Apps", remote.state.apps.map(Shortcut.init))
