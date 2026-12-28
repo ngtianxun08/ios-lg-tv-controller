@@ -6,11 +6,14 @@ cd "$(dirname "$0")/.."
 mkdir -p build/logs
 log="build/logs/$2.log"
 
+# Everything is slow until the simulator has settled, and tests would time out.
+xcrun simctl bootstatus "$1" -b > /dev/null
+
 # A test that is stuck ends after its time allowance. Collecting diagnostics of the
 # whole simulator after a failure would take longer than all tests together.
-xcodebuild test-without-building -project AirRemote.xcodeproj -scheme AirRemote \
+NSUnbufferedIO=YES xcodebuild test-without-building -project AirRemote.xcodeproj -scheme AirRemote \
   -destination "id=$1" -derivedDataPath build/DerivedData \
-  -only-testing "$2" -resultBundlePath "build/$2.xcresult" -collect-test-diagnostics never \
+  -only-testing "$2" -parallel-testing-enabled NO -resultBundlePath "build/$2.xcresult" -collect-test-diagnostics never \
   -test-timeouts-enabled YES -default-test-execution-time-allowance 240 \
   -maximum-test-execution-time-allowance 240 2>&1 \
   | tee "$log" | grep --line-buffered -E '^(Test|✔|✘|↳|.*error:|\*\*)' \

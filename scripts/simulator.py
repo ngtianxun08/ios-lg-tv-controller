@@ -1,4 +1,4 @@
-"""Creates a simulator with a large or a small screen and prints its ID."""
+"""Creates a simulator with a large or a small screen, starts it and prints its ID."""
 
 import json
 import subprocess
@@ -25,6 +25,8 @@ for runtime in runtimes:
             created = simctl("create", f"Test {name}", supported[name], runtime["identifier"])
             if created.returncode == 0:
                 print(f"Using {name} with iOS {runtime['version']}", file=sys.stderr)
-                print(created.stdout.strip())
+                identifier = created.stdout.strip()
+                simctl("boot", identifier)
+                print(identifier)
                 sys.exit()
 sys.exit("No suitable simulator")

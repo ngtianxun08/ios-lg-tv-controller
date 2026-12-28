@@ -17,6 +17,10 @@ final class NetworkSocket: MessageSocket {
         webSocket.autoReplyPing = true
         // The list of installed apps can be long.
         webSocket.maximumMessageSize = 16 << 20
+        // The system leaves out the port. Everything else that connects to LG TVs sends it.
+        if let host = url.host(), let port = url.port {
+            webSocket.setAdditionalHeaders([("Host", "\(host):\(port)")])
+        }
 
         let parameters = NWParameters(tls: url.scheme == "wss" ? Self.tls : nil, tcp: tcp)
         parameters.defaultProtocolStack.applicationProtocols.insert(webSocket, at: 0)

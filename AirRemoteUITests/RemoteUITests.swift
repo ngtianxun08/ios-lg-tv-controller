@@ -10,7 +10,7 @@ final class RemoteUITests: XCTestCase {
     override func setUp() async throws {
         continueAfterFailure = false
         server = MockTVServer(tv: tv)
-        try await server.start()
+        try server.start()
         app = XCUIApplication()
         // Start without the TVs from earlier tests.
         app.launchArguments = ["-savedTVs", ""]
@@ -20,8 +20,8 @@ final class RemoteUITests: XCTestCase {
 
     // MARK: Tests
 
-    func testFindsPairsAndControlsATV() async throws {
-        try await server.listenForWakeUps()
+    func testFindsPairsAndControlsATV() throws {
+        try server.listenForWakeUps()
         tv.viewer = .looksAway
         app.launch()
         waitFor(app.buttons["Find TV"])

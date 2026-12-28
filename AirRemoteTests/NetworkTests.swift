@@ -18,7 +18,7 @@ struct NetworkTests {
     @Test(arguments: [true, false])
     func controlsATV(encrypted: Bool) async throws {
         let server = MockTVServer(tv: tv)
-        try await server.start(encrypted: encrypted)
+        try server.start(encrypted: encrypted)
         defer { server.stop() }
         let remote = makeRemote()
         defer { remote.suspend() }
@@ -40,7 +40,7 @@ struct NetworkTests {
 
     @Test func sendsNothingUnusualInItsRequests() async throws {
         let server = MockTVServer(tv: tv)
-        try await server.start()
+        try server.start()
         defer { server.stop() }
         let (client, _) = try await TVConnector.network.greet("127.0.0.1")
         await client.close()
@@ -53,7 +53,7 @@ struct NetworkTests {
     @Test func receivesLongMessages() async throws {
         tv.addApps(2000)
         let server = MockTVServer(tv: tv)
-        try await server.start()
+        try server.start()
         defer { server.stop() }
         let remote = makeRemote()
         defer { remote.suspend() }
@@ -63,7 +63,7 @@ struct NetworkTests {
 
     @Test func noticesWhenTheTVHangsUp() async throws {
         let server = MockTVServer(tv: tv)
-        try await server.start()
+        try server.start()
         defer { server.stop() }
         let remote = makeRemote()
         defer { remote.suspend() }
@@ -84,7 +84,7 @@ struct NetworkTests {
 
     @Test func findsTVsOnTheNetwork() async throws {
         let server = MockTVServer(tv: tv)
-        try await server.start()
+        try server.start()
         defer { server.stop() }
         #expect(!LocalNetwork.current.isEmpty)
         let finder = TVFinder(connector: .network)
@@ -103,7 +103,7 @@ struct NetworkTests {
 
     @Test func wakesATV() async throws {
         let server = MockTVServer(tv: tv)
-        try await server.listenForWakeUps(on: 40_009)
+        try server.listenForWakeUps(on: 40_009)
         defer { server.stop() }
         WakeOnLAN.send(to: SavedTV(name: "TV", host: "127.0.0.1", macAddresses: ["A0:B1:C2:D3:E4:F5"]), port: 40_009)
         try await expect { tv.wakeUps > 0 }

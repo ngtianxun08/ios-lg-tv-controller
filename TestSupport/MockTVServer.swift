@@ -15,18 +15,18 @@ final class MockTVServer: @unchecked Sendable {
     init(tv: MockTV) { self.tv = tv }
 
     /// Newer TVs listen on 3001 with encryption, older ones on 3000 without.
-    func start(encrypted: Bool = true) async throws {
+    func start(encrypted: Bool = true) throws {
         let parameters: NWParameters = encrypted ? NWParameters(tls: try Self.tls()) : .tcp
         let port: NWEndpoint.Port = encrypted ? 3001 : 3000
         tv.baseURL = encrypted ? "wss://127.0.0.1:3001" : "ws://127.0.0.1:3000"
-        try await listen(using: parameters, on: port) { [self] connection in
+        try listen(using: parameters, on: port) { [self] connection in
             Peer(connection, tv: tv).start(on: queue)
         }
     }
 
     /// Wakes the TV up when a Wake-on-LAN packet arrives.
-    func listenForWakeUps(on port: NWEndpoint.Port = 9) async throws {
-        try await listen(using: .udp, on: port) { [self] connection in
+    func listenForWakeUps(on port: NWEndpoint.Port = 9) throws {
+        try listen(using: .udp, on: port) { [self] connection in
             connection.start(queue: queue)
             connection.receiveMessage { [tv] packet, _, _, _ in
                 if let packet, packet.count == 102, packet.prefix(6).allSatisfy({ $0 == 0xFF }) { tv.wakeUp() }
@@ -41,22 +41,47 @@ final class MockTVServer: @unchecked Sendable {
         listeners = []
     }
 
+    /// Returns once the port is open.
     private func listen(
         using parameters: NWParameters, on port: NWEndpoint.Port, accept: @escaping @Sendable (NWConnection) -> Void
-    ) async throws {
+    ) throws {
         parameters.allowLocalEndpointReuse = true
-        let listener = try NWListener(using: parameters, on: port)
-        listeners.append(listener)
-        listener.newConnectionHandler = accept
-        let (states, update) = AsyncStream.makeStream(of: NWListener.State.self)
-        listener.stateUpdateHandler = { update.yield($0) }
-        listener.start(queue: queue)
-        for await state in states {
+        let deadline = Date(timeIntervalSinceNow: 5)
+        while true {
+            let listener = try NWListener(using: parameters, on: port)
+            let start = Start()
+            listener.newConnectionHandler = accept
+            listener.stateUpdateHandler = { start.update($0) }
+            listener.start(queue: queue)
+            do {
+                try start.wait()
+                return listeners.append(listener)
+            } catch NWError.posix(.EADDRINUSE) where deadline.timeIntervalSinceNow > 0 {
+                // The port of a server that was just stopped stays taken for a moment.
+                listener.cancel()
+                Thread.sleep(forTimeInterval: 0.05)
+            }
+        }
+    }
+
+    /// Lets a test wait for a listener without async code, which XCTest can't interrupt when something fails.
+    private final class Start: @unchecked Sendable {
+        private let isDecided = DispatchSemaphore(value: 0)
+        private var error: NWError?
+
+        func update(_ state: NWListener.State) {
             switch state {
-            case .ready: return
-            case .failed(let error), .waiting(let error): throw error
+            case .ready: isDecided.signal()
+            case .failed(let error), .waiting(let error):
+                self.error = error
+                isDecided.signal()
             default: break
             }
+        }
+
+        func wait() throws {
+            guard isDecided.wait(timeout: .now() + 10) == .success else { throw NWError.posix(.ETIMEDOUT) }
+            if let error { throw error }
         }
     }
 
@@ -111,7 +136,7 @@ final class MockTVServer: @unchecked Sendable {
             let headers = Dictionary(lines.dropFirst().map { line -> (String, String) in
                 let parts = line.split(separator: ":", maxSplits: 1).map { $0.trimmingCharacters(in: .whitespaces) }
                 return (parts[0].lowercased(), parts.count > 1 ? parts[1] : "")
-            }, uniquingKeysWith: { $1 })
+            }, uniquingKeysWith: { "\($0), \($1)" })
             tv.note(headers: headers)
 
             guard let key = headers["sec-websocket-key"] else {
