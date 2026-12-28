@@ -64,8 +64,8 @@ final class MockTVServer: @unchecked Sendable {
         var items: CFArray?
         let certificate = Data(base64Encoded: certificate, options: .ignoreUnknownCharacters)! as CFData
         let status = SecPKCS12Import(certificate, [kSecImportExportPassphrase: "mock"] as CFDictionary, &items)
-        guard status == errSecSuccess, let item = (items as? [[CFString: Any]])?.first,
-              let identity = item[kSecImportItemIdentity]
+        guard status == errSecSuccess, let item = (items as? [[String: Any]])?.first,
+              let identity = item[kSecImportItemIdentity as String]
         else { throw NSError(domain: NSOSStatusErrorDomain, code: Int(status)) }
         let options = NWProtocolTLS.Options()
         sec_protocol_options_set_local_identity(

@@ -23,7 +23,7 @@ struct KeyButton<Label: View>: View {
 
     var body: some View {
         label(isPressed)
-            .contentShape(shape)
+            .contentShape([.interaction, .accessibility], shape)
             .gesture(
                 DragGesture(minimumDistance: 0)
                     .updating($isPressed) { _, state, _ in state = true }

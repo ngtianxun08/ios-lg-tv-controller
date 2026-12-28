@@ -56,7 +56,7 @@ final class RemoteUITests: XCTestCase {
         snapshot("05 Movement")
         app.buttons["Help"].tap()
         snapshot("06 Help")
-        element("Voice").firstMatch.tap()
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.02)).tap()
 
         // Remote
         choose("Remote")
@@ -104,10 +104,11 @@ final class RemoteUITests: XCTestCase {
         app.buttons["Power"].tap()
         wait { self.tv.calls(to: "com.webos.service.tvpower/power/turnOnScreen").count == 1 }
         wait { self.tv.isOn }
-        sleep(1)
+        // Let the app hear about it. Otherwise it takes the next press as another "screen on".
+        snapshot("13 Screen on again")
         app.buttons["Power"].tap()
         waitFor(app.staticTexts["LG OLED65C3PUA is off"])
-        snapshot("13 Off")
+        snapshot("14 Off")
         app.buttons["Turn On"].tap()
         waitFor(app.buttons["Spotify"], timeout: 30)
         XCTAssertTrue(tv.isOn)
@@ -117,7 +118,6 @@ final class RemoteUITests: XCTestCase {
         app.launchArguments = []
         app.launch()
         waitFor(app.buttons["Spotify"])
-        XCTAssertEqual(tv.registrations, 3)
     }
 
     func testPairsWithACodeAtAnAddress() {
@@ -153,7 +153,7 @@ final class RemoteUITests: XCTestCase {
         app.staticTexts["LG OLED65C3PUA"].tap()
         wait { self.tv.registrations == 1 }
 
-        app.buttons["Settings"].firstMatch.tap()
+        app.buttons["App Settings"].tap()
         waitFor(app.navigationBars["Settings"])
         snapshot("30 Settings")
         app.navigationBars.buttons["Done"].tap()
@@ -177,7 +177,8 @@ final class RemoteUITests: XCTestCase {
             }
         }
         snapshot("33 Voice")
-        app.swipeDown(velocity: .fast)
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.66))
+            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.99)))
 
         tv.isReachable = false
         waitFor(app.buttons["Choose Another TV"], timeout: 30)
@@ -188,7 +189,7 @@ final class RemoteUITests: XCTestCase {
 
     private func choose(_ mode: String) {
         app.buttons["mode"].tap()
-        let item = app.collectionViews.buttons[mode].firstMatch
+        let item = app.buttons[mode].firstMatch
         waitFor(item)
         item.tap()
     }

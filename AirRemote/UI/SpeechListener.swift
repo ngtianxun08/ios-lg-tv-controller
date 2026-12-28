@@ -40,13 +40,14 @@ final class SpeechListener {
     }
 
     func stop() {
+        guard let request else { return }
         engine.stop()
         engine.inputNode.removeTap(onBus: 0)
-        request?.endAudio()
+        request.endAudio()
         recognition?.cancel()
-        request = nil
+        self.request = nil
         recognition = nil
-        if state == .listening { state = .idle }
+        state = .idle
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }
 
@@ -60,8 +61,9 @@ final class SpeechListener {
         request.taskHint = .search
         self.request = request
 
+        // A device without a microphone reports an empty format.
         let format = engine.inputNode.outputFormat(forBus: 0)
-        guard format.sampleRate > 0 else { throw CocoaError(.featureUnsupported) }
+        guard format.sampleRate > 0, format.channelCount > 0 else { throw CocoaError(.featureUnsupported) }
         // Called on an audio thread. The request accepts buffers from anywhere.
         nonisolated(unsafe) let buffers = request
         engine.inputNode.installTap(onBus: 0, bufferSize: 1024, format: format) { @Sendable buffer, _ in
@@ -70,15 +72,17 @@ final class SpeechListener {
         engine.prepare()
         try engine.start()
 
+        let id = ObjectIdentifier(request)
         recognition = recognizer.recognitionTask(with: request) { @Sendable [weak self] result, error in
             let text = result?.bestTranscription.formattedString
             let isOver = error != nil || result?.isFinal == true
-            Task { @MainActor in self?.heard(text, isOver: isOver, by: request) }
+            Task { @MainActor in self?.heard(text, isOver: isOver, in: id) }
         }
     }
 
-    private func heard(_ text: String?, isOver: Bool, by source: SFSpeechAudioBufferRecognitionRequest) {
-        guard request === source else { return }
+    private func heard(_ text: String?, isOver: Bool, in id: ObjectIdentifier) {
+        // Late results of an earlier attempt don't count.
+        guard let request, ObjectIdentifier(request) == id else { return }
         if let text, !text.isEmpty { transcript = text }
         if isOver { stop() }
     }

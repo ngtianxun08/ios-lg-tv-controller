@@ -22,7 +22,7 @@ struct Header: View {
                     }
                     .frame(width: 44, height: 44)
             }
-            .accessibilityLabel("Settings")
+            .accessibilityLabel("App Settings")
             .accessibilityValue(remote.status.title)
 
             Menu {
