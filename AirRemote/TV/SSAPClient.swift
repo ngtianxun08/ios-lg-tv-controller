@@ -2,6 +2,9 @@
 ///
 /// A client lives as long as its connection. Reconnecting means making a new one.
 actor SSAPClient {
+    /// LG TVs don't repeat the ID of a hello in their answer, so it is recognized by its kind.
+    private static let helloID = "hello"
+
     private let socket: any MessageSocket
     private var inboxes: [String: AsyncStream<SSAPMessage>.Continuation] = [:]
     private var messageCount = 0
@@ -18,7 +21,7 @@ actor SSAPClient {
     private func deliverMessages() async {
         for await text in socket.messages {
             guard let message = SSAPMessage(text: text) else { continue }
-            inboxes[message.id]?.yield(message)
+            inboxes[message.kind == .hello ? Self.helloID : message.id]?.yield(message)
         }
         close()
     }
@@ -94,7 +97,7 @@ actor SSAPClient {
     ) async throws -> (id: String, replies: AsyncStream<SSAPMessage>) {
         guard !isClosed else { throw SSAPError.closed }
         messageCount += 1
-        let id = "\(kind.rawValue)_\(messageCount)"
+        let id = kind == .hello ? Self.helloID : "\(kind.rawValue)_\(messageCount)"
         let (replies, inbox) = AsyncStream.makeStream(of: SSAPMessage.self)
         inboxes[id] = inbox
         do {

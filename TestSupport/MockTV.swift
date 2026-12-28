@@ -188,7 +188,7 @@ final class MockTV: @unchecked Sendable {
                 let uri = message["uri"] as? String ?? type
                 tv._requests.append(Request(uri: uri, payload: MockTV.encode(payload)))
                 switch type {
-                case "hello": sayHello(id)
+                case "hello": sayHello()
                 case "register": register(id, payload)
                 case "subscribe": subscribe(id, uri)
                 case "request": handle(id, uri, payload)
@@ -209,11 +209,12 @@ final class MockTV: @unchecked Sendable {
             send(MockTV.encode(["type": "error", "id": id, "error": error, "payload": [:] as [String: Any]]))
         }
 
-        private func sayHello(_ id: String) {
-            reply(id, [
+        /// Like a real TV, this leaves out the ID. All other answers have it.
+        private func sayHello() {
+            send(MockTV.encode(["type": "hello", "payload": [
                 "protocolVersion": 1, "deviceType": "tv", "deviceOS": "webOS", "deviceOSVersion": "8.2.1",
                 "deviceOSReleaseVersion": "8.0.0", "deviceUUID": tv.uuid, "pairingTypes": ["PIN", "PROMPT", "COMBINED"],
-            ], type: "hello")
+            ] as [String: Any]]))
         }
 
         private func register(_ id: String, _ payload: [String: Any]) {
