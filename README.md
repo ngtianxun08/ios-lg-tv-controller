@@ -19,16 +19,31 @@ Account, so the last step happens with yours. Pick one way:
 
 | | You need | Keeps working |
 | --- | --- | --- |
+| [iloader](#iloader) | A free Apple Account and a computer | 7 days, then you install it again from the computer |
 | [SideStore or AltStore](#sidestore-or-altstore) | A free Apple Account, and a computer once to set it up | As long as it is refreshed every 7 days, which these apps do for you |
 | [TestFlight](#testflight) | The paid Apple Developer Program | 90 days per build. New builds arrive by themselves |
 | [Xcode](#xcode) | A Mac | 7 days, or a year with the paid program |
+
+With a free account, iOS asks you to trust your own Apple Account under Settings, General, VPN & Device Management, and
+to turn on Developer Mode under Settings, Privacy & Security.
+
+### iloader
+
+1. Download `AirRemote.ipa` from the
+   [latest release](https://github.com/ngtianxun08/ios-lg-tv-controller/releases/latest). There is none until the
+   `main` branch has been built. Until then, sign in to GitHub and get it from the latest run under
+   [Actions](https://github.com/ngtianxun08/ios-lg-tv-controller/actions/workflows/build.yml).
+2. Install [iloader](https://iloader.app) on a Windows, Mac or Linux computer and connect the iPhone with a cable.
+3. Sign in with your Apple Account, choose the iPhone and install the file.
+
+[Sideloadly](https://sideloadly.io) works the same way.
 
 ### SideStore or AltStore
 
 1. Install [SideStore](https://docs.sidestore.io/docs/installation/prerequisites) by following its guide. You connect
    the iPhone to a computer once. After that it installs and refreshes apps by itself.
    [AltStore](https://faq.altstore.io) works too, but needs the computer for every refresh.
-2. On the iPhone, add this source under Sources:
+2. On the iPhone, add this source under Sources. It exists once there is a release.
 
    ```
    https://github.com/ngtianxun08/ios-lg-tv-controller/releases/latest/download/altstore-source.json
@@ -36,13 +51,9 @@ Account, so the last step happens with yours. Pick one way:
 
 3. Install Air Remote from it. Updates show up in the same place.
 
-The source exists once the first build of the `main` branch has been released. Until then, sign in to GitHub, download
-`AirRemote.ipa` from the latest run under
-[Actions](https://github.com/ngtianxun08/ios-lg-tv-controller/actions/workflows/build.yml) and open it with SideStore.
-[iloader](https://iloader.app) and [Sideloadly](https://sideloadly.io) install the same file from a computer.
-
-iOS asks you to trust your own Apple Account under Settings, General, VPN & Device Management, and to turn on
-Developer Mode under Settings, Privacy & Security.
+Signing in to an Apple Account inside SideStore
+[fails for many people](https://github.com/SideStore/SideStore/issues/1709) at times. Don't keep trying, Apple may lock
+the account. Use iloader until it works again.
 
 ### TestFlight
 
