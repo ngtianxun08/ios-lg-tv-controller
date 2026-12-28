@@ -77,7 +77,8 @@ struct VoiceScreen: View {
         Haptics.tap()
         result = describe(command)
         try? await Task.sleep(for: .seconds(1.2))
-        dismiss()
+        // Unless the user has started another command.
+        if result != nil { dismiss() }
     }
 
     private func describe(_ command: VoiceCommand) -> String {

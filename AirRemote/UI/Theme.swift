@@ -14,7 +14,7 @@ enum Theme {
         colors: [Color(hex: 0x6E6FA8), Color(hex: 0x3C3D75)], startPoint: .topLeading, endPoint: .bottomTrailing)
 
     /// Indigo that catches the light at its upper edge.
-    static let raisedIndigo = indigo.shadow(.inner(color: .white.opacity(0.25), radius: 4, x: 1, y: 3))
+    static let raisedIndigo: some ShapeStyle = indigo.shadow(.inner(color: .white.opacity(0.25), radius: 4, x: 1, y: 3))
 }
 
 extension Color {

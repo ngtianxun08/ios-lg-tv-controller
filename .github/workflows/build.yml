@@ -54,23 +54,6 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
-      - name: Symbols
-        run: |
-          python3 - <<'PY'
-          import glob, plistlib, re
-          data = plistlib.load(open('/System/Library/CoreServices/CoreGlyphs.bundle/Contents/Resources/name_availability.plist', 'rb'))
-          symbols, releases = data['symbols'], data['year_to_release']
-          found = {}
-          for path in glob.glob('AirRemote/**/*.swift', recursive=True):
-              for name in set(re.findall(r'"([a-z0-9]+(?:\.[a-z0-9]+)*)"', open(path).read())):
-                  if name in symbols:
-                      found.setdefault(releases[symbols[name]].get('iOS'), []).append(name)
-                  elif '.' in name:
-                      print('not a symbol:', name, path)
-          for release, names in sorted(found.items()):
-              print(release, sorted(names))
-          PY
-
       - name: Archive
         run: scripts/archive.sh ${{ github.run_number }}
 
