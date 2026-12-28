@@ -29,6 +29,7 @@ jobs:
         run: echo "id=$(python3 scripts/simulator.py ${{ matrix.screen }})" >> "$GITHUB_OUTPUT"
 
       - name: Build
+        id: build
         run: |
           mkdir -p build/logs
           xcodebuild build-for-testing -project AirRemote.xcodeproj -scheme AirRemote \
@@ -40,12 +41,13 @@ jobs:
         run: scripts/test.sh ${{ steps.simulator.outputs.id }} AirRemoteTests
 
       - name: UI tests
-        if: success() || failure()
+        # Also when a unit test has failed.
+        if: always() && steps.build.outcome == 'success'
         timeout-minutes: 15
         run: scripts/test.sh ${{ steps.simulator.outputs.id }} AirRemoteUITests
 
       - name: Export screenshots
-        if: always()
+        if: always() && steps.build.outcome == 'success'
         run: python3 scripts/screenshots.py build/AirRemoteUITests.xcresult build/screenshots
 
       - uses: actions/upload-artifact@v7

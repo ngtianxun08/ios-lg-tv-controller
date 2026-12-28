@@ -4,7 +4,7 @@ import XCTest
 @MainActor
 final class RemoteUITests: XCTestCase {
     private let tv = MockTV()
-    private let name = "LG OLED65C3PUA"
+    private let tvName = "LG OLED65C3PUA"
     private var server: MockTVServer!
     private var app: XCUIApplication!
 
@@ -26,9 +26,9 @@ final class RemoteUITests: XCTestCase {
         snapshot("01 Welcome")
 
         tap("Find TV")
-        waitFor(element(startingWith: name, .button))
+        waitFor(element(startingWith: tvName, .button))
         snapshot("02 Choose a TV")
-        element(startingWith: name, .button).tap()
+        element(startingWith: tvName, .button).tap()
 
         waitFor(element(startingWith: "Look at your TV"))
         snapshot("03 Approve on the TV")
@@ -167,7 +167,7 @@ final class RemoteUITests: XCTestCase {
         pause(1)
 
         tap("Power")
-        waitFor(element(startingWith: "\(name) is off"))
+        waitFor(element(startingWith: "\(tvName) is off"))
         snapshot("14 Off")
         tap("Turn On")
         waitUntilConnected(timeout: 40)
@@ -219,7 +219,7 @@ final class RemoteUITests: XCTestCase {
         if isPaired {
             tv.approve("key")
             saved = Data("""
-                [{"uuid": "\(tv.uuid)", "name": "\(name)", "host": "127.0.0.1", "clientKey": "key", \
+                [{"uuid": "\(tv.uuid)", "name": "\(tvName)", "host": "127.0.0.1", "clientKey": "key", \
                 "macAddresses": ["A0:B1:C2:D3:E4:F5"]}]
                 """.utf8)
         }
