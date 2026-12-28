@@ -4,7 +4,7 @@ import UIKit
 @testable import AirRemote
 
 /// Uses real connections, with `MockTVServer` in the place of the TV.
-@Suite(.serialized) @MainActor
+@Suite(.serialized, .timeLimit(.minutes(1))) @MainActor
 struct NetworkTests {
     let tv = MockTV()
 

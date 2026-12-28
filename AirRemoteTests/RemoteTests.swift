@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import AirRemote
 
-@MainActor
+@Suite(.timeLimit(.minutes(1))) @MainActor
 struct RemoteTests {
     let tv = MockTV()
 

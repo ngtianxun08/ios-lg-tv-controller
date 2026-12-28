@@ -28,24 +28,33 @@ jobs:
         id: simulator
         run: echo "id=$(python3 scripts/simulator.py ${{ matrix.screen }})" >> "$GITHUB_OUTPUT"
 
-      - name: Test
+      - name: Build
         run: |
-          mkdir -p build
-          set -o pipefail
-          xcodebuild test -project AirRemote.xcodeproj -scheme AirRemote \
-            -destination "id=${{ steps.simulator.outputs.id }}" \
-            -resultBundlePath build/Tests.xcresult | tee build/test.log | grep -E '^(Test|✔|✘|↳|.*error:|\*\*)' \
-            || { tail -60 build/test.log; exit 1; }
+          mkdir -p build/logs
+          xcodebuild build-for-testing -project AirRemote.xcodeproj -scheme AirRemote \
+            -destination "id=${{ steps.simulator.outputs.id }}" -derivedDataPath build/DerivedData \
+            > build/logs/build.log || { grep -E 'error:' build/logs/build.log || tail -60 build/logs/build.log; exit 1; }
+
+      - name: Unit tests
+        timeout-minutes: 8
+        run: scripts/test.sh ${{ steps.simulator.outputs.id }} AirRemoteTests
+
+      - name: UI tests
+        if: success() || failure()
+        timeout-minutes: 15
+        run: scripts/test.sh ${{ steps.simulator.outputs.id }} AirRemoteUITests
 
       - name: Export screenshots
         if: always()
-        run: python3 scripts/screenshots.py build/Tests.xcresult build/screenshots
+        run: python3 scripts/screenshots.py build/AirRemoteUITests.xcresult build/screenshots
 
       - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: screenshots-${{ matrix.screen }}
-          path: build/screenshots
+          path: |
+            build/screenshots
+            build/logs
 
   package:
     name: Package for iPhone
