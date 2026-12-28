@@ -22,15 +22,6 @@ struct RemoteTests {
         return remote
     }
 
-    /// Waits for something that takes a few steps to happen.
-    private func expect(
-        within limit: Duration = .seconds(8), _ condition: () -> Bool, sourceLocation: SourceLocation = #_sourceLocation
-    ) async throws {
-        let deadline = ContinuousClock.now + limit
-        while !condition(), .now < deadline { try await Task.sleep(for: .milliseconds(5)) }
-        #expect(condition(), sourceLocation: sourceLocation)
-    }
-
     // MARK: Pairing
 
     @Test func pairsOnceTheViewerAccepts() async throws {

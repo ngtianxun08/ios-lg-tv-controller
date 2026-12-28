@@ -13,45 +13,74 @@ permissions:
 
 jobs:
   test:
-    name: Test
+    name: Test on ${{ matrix.phone }}
     runs-on: xcode-27
-    timeout-minutes: 45
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        phone: [large, small]
     steps:
       - uses: actions/checkout@v6
 
-      - name: Show toolchain
+      - name: Prepare a simulator
+        id: simulator
         run: |
-          sw_vers; xcodebuild -version; swift --version; ls -d /Applications/Xcode*
-          xcrun simctl list runtimes
-          xcrun simctl list devices available | grep -i iphone
-          ifconfig | grep -E '^[a-z]|inet '
-          (lsof -nP -iTCP:3000 -iTCP:3001 -sTCP:LISTEN || echo "3000/3001 free")
-
-      - name: Pick a simulator
-        id: sim
-        run: |
-          udid=$(xcrun simctl list devices available -j | python3 -c '
-          import json, sys
-          devices = [d for group in json.load(sys.stdin)["devices"].values() for d in group]
-          phones = [d for d in devices if "iPhone" in d["name"]]
-          phones.sort(key=lambda d: ("Pro Max" in d["name"], d["name"]))
-          print(phones[-1]["udid"], file=sys.stdout)
-          print("Using", phones[-1]["name"], file=sys.stderr)')
-          echo "udid=$udid" >> "$GITHUB_OUTPUT"
+          echo "id=$(python3 scripts/simulator.py ${{ matrix.phone }})" >> "$GITHUB_OUTPUT"
 
       - name: Test
         run: |
+          mkdir -p build
           set -o pipefail
           xcodebuild test -project AirRemote.xcodeproj -scheme AirRemote \
-            -destination "id=${{ steps.sim.outputs.udid }}" \
-            -resultBundlePath build/Tests.xcresult | tee build.log | grep -E '^(Test|◇|✔|✘|.*error:|.*warning:|\*\*)' || (tail -80 build.log; exit 1)
+            -destination "id=${{ steps.simulator.outputs.id }}" \
+            -resultBundlePath build/Tests.xcresult | tee build/test.log | grep -E '^(Test|◇|✔|✘|↳|.*error:|.*warning:|\*\*)' \
+            || { tail -60 build/test.log; exit 1; }
 
       - name: Export screenshots
         if: always()
-        run: xcrun xcresulttool export attachments --path build/Tests.xcresult --output-path build/screenshots
+        run: python3 scripts/screenshots.py build/Tests.xcresult build/screenshots
 
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: screenshots
+          name: screenshots-${{ matrix.phone }}
           path: build/screenshots
+
+  package:
+    name: Package for iPhone
+    runs-on: xcode-27
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Symbols
+        run: |
+          python3 - <<'PY'
+          import glob, plistlib, re
+          data = plistlib.load(open('/System/Library/CoreServices/CoreGlyphs.bundle/Contents/Resources/name_availability.plist', 'rb'))
+          symbols, releases = data['symbols'], data['year_to_release']
+          for path in glob.glob('AirRemote/**/*.swift', recursive=True):
+              for name in sorted(set(re.findall(r'"([a-z0-9]+(?:\.[a-z0-9]+)*)"', open(path).read()))):
+                  if name in symbols:
+                      print(releases[symbols[name]].get('iOS'), name, path.split('/')[-1])
+          PY
+
+      - name: Archive
+        run: |
+          mkdir -p build
+          set -o pipefail
+          xcodebuild archive -project AirRemote.xcodeproj -scheme AirRemote \
+            -destination 'generic/platform=iOS' -archivePath build/AirRemote.xcarchive \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} \
+            CODE_SIGNING_ALLOWED=NO | tee build/archive.log | grep -E 'error:|warning:|\*\*' \
+            || { tail -60 build/archive.log; exit 1; }
+          mkdir build/Payload
+          cp -R build/AirRemote.xcarchive/Products/Applications/AirRemote.app build/Payload/
+          (cd build && zip -qry AirRemote.ipa Payload)
+          ls -l build/AirRemote.ipa
+
+      - uses: actions/upload-artifact@v7
+        with:
+          path: build/AirRemote.ipa
+          archive: false

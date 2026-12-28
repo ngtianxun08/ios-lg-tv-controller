@@ -28,6 +28,7 @@ final class MockTV: @unchecked Sendable {
     private var knownKeys: Set<String> = []
     private var _requests: [Request] = []
     private var _pointerFrames: [String] = []
+    private var _headers: [[String: String]] = []
     private var _wakeUps = 0
     private var _text = ""
     private var isFocused = false
@@ -63,6 +64,11 @@ final class MockTV: @unchecked Sendable {
     var foregroundAppID: String { lock.withLock { foregroundApp } }
     var isOn: Bool { lock.withLock { power == "Active" } }
 
+    /// The HTTP headers of every request, if this TV is on a real network.
+    var headers: [[String: String]] { lock.withLock { _headers } }
+
+    func note(headers: [String: String]) { lock.withLock { _headers.append(headers) } }
+
     func calls(to service: String) -> [String] {
         requests.filter { $0.uri == "ssap://" + service }.map(\.payload)
     }
@@ -79,6 +85,10 @@ final class MockTV: @unchecked Sendable {
     var isReachable: Bool {
         get { lock.withLock { _isReachable } }
         set { lock.withLock { _isReachable = newValue; if !newValue { closeAll() } } }
+    }
+
+    func addApps(_ count: Int) {
+        lock.withLock { apps += (1...count).map { ("com.example.app\($0)", "Example App Number \($0)") } }
     }
 
     func forgetPhones() { lock.withLock { knownKeys = [] } }
