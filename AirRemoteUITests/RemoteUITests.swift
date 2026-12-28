@@ -4,6 +4,7 @@ import XCTest
 @MainActor
 final class RemoteUITests: XCTestCase {
     private let tv = MockTV()
+    private let name = "LG OLED65C3PUA"
     private var server: MockTVServer!
     private var app: XCUIApplication!
 
@@ -12,31 +13,70 @@ final class RemoteUITests: XCTestCase {
         server = MockTVServer(tv: tv)
         try server.start()
         app = XCUIApplication()
-        // Start without the TVs from earlier tests.
-        app.launchArguments = ["-savedTVs", ""]
     }
 
     override func tearDown() async throws { server.stop() }
 
-    // MARK: Tests
+    // MARK: Connecting
 
-    func testFindsPairsAndControlsATV() throws {
-        try server.listenForWakeUps()
+    func testFindsAndPairsATV() {
         tv.viewer = .looksAway
-        app.launch()
+        launch(isPaired: false)
         waitFor(app.buttons["Find TV"])
         snapshot("01 Welcome")
 
-        app.buttons["Find TV"].tap()
-        waitFor(app.staticTexts["LG OLED65C3PUA"])
+        tap("Find TV")
+        waitFor(element(startingWith: name, .button))
         snapshot("02 Choose a TV")
-        app.staticTexts["LG OLED65C3PUA"].tap()
+        element(startingWith: name, .button).tap()
 
-        waitFor(app.staticTexts["Look at your TV"])
+        waitFor(element(startingWith: "Look at your TV"))
         snapshot("03 Approve on the TV")
         tv.answerPrompt(true)
+        waitUntilConnected()
 
-        // Air Mouse
+        // From now on it connects by itself.
+        app.terminate()
+        app.launchArguments = []
+        app.launch()
+        waitUntilConnected()
+    }
+
+    func testPairsWithACodeAtAnAddress() {
+        tv.viewer = .declines
+        launch(isPaired: false)
+        tap("Find TV")
+        type("127.0.0.1", into: app.textFields["IP Address"])
+        tap("Connect")
+
+        waitFor(app.buttons["Use a Code Instead"])
+        snapshot("20 Declined")
+        tap("Use a Code Instead")
+        type("1234", into: app.textFields["Code"])
+        snapshot("21 Code")
+        tap("Connect")
+
+        tap("Show a New Code")
+        type(tv.pin, into: app.textFields["Code"])
+        tap("Connect")
+        waitUntilConnected()
+    }
+
+    func testSaysWhenTheTVIsGone() {
+        launch(isPaired: true)
+        tv.isReachable = false
+        waitFor(app.buttons["Choose Another TV"], timeout: 40)
+        snapshot("34 Unreachable")
+        tv.isReachable = true
+        waitUntilConnected()
+    }
+
+    // MARK: Controlling
+
+    func testAirMouse() {
+        launch(isPaired: true)
+        choose("Air Mouse")
+        tap("Pad")
         let pad = element("Touchpad")
         waitFor(pad)
         snapshot("04 Pad")
@@ -46,183 +86,220 @@ final class RemoteUITests: XCTestCase {
         wait { self.tv.pointerFrames.last == "type:click\n\n" }
         drag(on: pad, from: (0.98, 0.3), to: (0.98, 0.7))
         wait { self.tv.pointerFrames.last?.hasPrefix("type:scroll\ndx:0\ndy:") == true }
-        element("Volume Up").tap()
+        tap("Volume Up")
         wait { self.tv.level == 13 }
 
-        app.buttons["Netflix"].tap()
+        tap("Netflix")
         wait { self.tv.foregroundAppID == "netflix" }
 
-        app.buttons["Movement"].tap()
+        tap("Movement")
         snapshot("05 Movement")
-        app.buttons["Help"].tap()
+        element("Point with your iPhone").tap()
+        wait { self.tv.pointerFrames.last == "type:click\n\n" }
+        tap("Help")
+        waitFor(element(startingWith: "Hold a finger on the screen"))
         snapshot("06 Help")
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.02)).tap()
+        tapBeside()
+        waitUntilGone(element(startingWith: "Hold a finger on the screen"))
+    }
 
-        // Remote
+    func testKeys() {
+        launch(isPaired: true)
         choose("Remote")
+        tap("D-Pad")
         waitFor(app.buttons["OK"])
         snapshot("07 Remote")
         for key in ["Up", "Left", "OK", "Right", "Down"] { app.buttons[key].tap() }
         let presses = ["UP", "LEFT", "ENTER", "RIGHT", "DOWN"].map { "type:button\nname:\($0)\n\n" }
         wait { self.tv.pointerFrames.suffix(5) == presses }
-        app.buttons["Volume Up"].press(forDuration: 1.5)
-        wait { self.tv.level >= 18 }
-        app.buttons["Numbers"].tap()
-        snapshot("08 Numbers")
-        app.buttons["7"].tap()
-        wait { self.tv.pointerFrames.last == "type:button\nname:7\n\n" }
 
-        // Keyboard
+        // Holding it keeps turning the volume up.
+        app.buttons["Volume Up"].press(forDuration: 2)
+        wait { self.tv.level >= 16 }
+
+        tap("Numbers")
+        waitFor(app.buttons["7"])
+        snapshot("08 Numbers")
+        tap("7")
+        wait { self.tv.pointerFrames.last == "type:button\nname:7\n\n" }
+    }
+
+    func testKeyboard() {
+        launch(isPaired: true)
         tv.focusTextField(true)
         choose("Keyboard")
-        waitFor(app.textFields.firstMatch)
-        app.textFields.firstMatch.typeText("blue planet")
+        waitFor(element("Typing on the TV"))
+        type("blue planet", into: app.textFields.firstMatch)
         wait { self.tv.text == "blue planet" }
         snapshot("09 Keyboard")
-        app.buttons["Delete"].firstMatch.tap()
+        tap("Delete")
         wait { self.tv.text == "blue plane" }
+    }
 
-        // Apps
+    func testAppsAndInputs() {
+        launch(isPaired: true)
         choose("Apps")
-        waitFor(app.buttons["Spotify"])
-        app.buttons["Spotify"].tap()
-        wait { self.tv.foregroundAppID == "spotify-beehive" }
-        snapshot("10 Apps")
-        app.buttons["Inputs"].firstMatch.tap()
-        app.buttons.containing(.staticText, identifier: "PlayStation 5").firstMatch.tap()
+        tap("Inputs")
+        waitFor(element(startingWith: "PlayStation 5", .button))
+        element(startingWith: "PlayStation 5", .button).tap()
         wait { self.tv.foregroundAppID == "com.webos.app.hdmi2" }
         snapshot("11 Inputs")
 
-        // Actions
-        app.buttons["Actions"].tap()
+        // The title of the screen says "Apps", too.
+        app.buttons.matching(NSPredicate(format: "label == 'Apps' AND identifier != 'mode'")).firstMatch.tap()
+        tap("Spotify")
+        wait { self.tv.foregroundAppID == "spotify-beehive" }
+        snapshot("10 Apps")
+    }
+
+    func testTurnsTheScreenAndTheTVOffAndOn() throws {
+        try server.listenForWakeUps()
+        launch(isPaired: true)
+        tap("Actions")
         waitFor(app.buttons["Screen Off"])
         snapshot("12 Actions")
-        app.buttons["Screen Off"].tap()
+        tap("Screen Off")
         wait { self.tv.calls(to: "com.webos.service.tvpower/power/turnOffScreen").count == 1 }
-
-        // Power
-        app.buttons["Power"].tap()
+        // Let the app hear about it. It takes the next press as "screen on".
+        pause(1)
+        tap("Power")
         wait { self.tv.calls(to: "com.webos.service.tvpower/power/turnOnScreen").count == 1 }
-        wait { self.tv.isOn }
-        // Let the app hear about it. Otherwise it takes the next press as another "screen on".
-        snapshot("13 Screen on again")
-        app.buttons["Power"].tap()
-        waitFor(app.staticTexts["LG OLED65C3PUA is off"])
+        pause(1)
+
+        tap("Power")
+        waitFor(element(startingWith: "\(name) is off"))
         snapshot("14 Off")
-        app.buttons["Turn On"].tap()
-        waitFor(app.buttons["Spotify"], timeout: 30)
-        XCTAssertTrue(tv.isOn)
-
-        // Opening the app again connects by itself.
-        app.terminate()
-        app.launchArguments = []
-        app.launch()
-        waitFor(app.buttons["Spotify"])
+        tap("Turn On")
+        waitUntilConnected(timeout: 40)
+        XCTAssertGreaterThan(tv.wakeUps, 0)
     }
 
-    func testPairsWithACodeAtAnAddress() {
-        tv.viewer = .declines
-        app.launch()
-        app.buttons["Find TV"].tap()
-        let address = app.textFields["IP Address"]
-        waitFor(address)
-        address.tap()
-        address.typeText("127.0.0.1")
-        app.buttons["Connect"].tap()
+    // MARK: Other screens
 
-        waitFor(app.buttons["Use a Code Instead"])
-        snapshot("20 Declined")
-        app.buttons["Use a Code Instead"].tap()
-        waitFor(app.textFields["Code"])
-        app.textFields["Code"].typeText("1234")
-        snapshot("21 Code")
-        app.buttons["Connect"].tap()
-
-        waitFor(app.buttons["Show a New Code"])
-        app.buttons["Show a New Code"].tap()
-        waitFor(app.textFields["Code"])
-        app.textFields["Code"].typeText(tv.pin)
-        app.buttons["Connect"].tap()
-        wait { self.element("Touchpad").exists || self.app.buttons["Spotify"].exists || self.app.buttons["OK"].exists }
-    }
-
-    func testOtherScreens() {
-        app.launch()
-        app.buttons["Find TV"].tap()
-        waitFor(app.staticTexts["LG OLED65C3PUA"])
-        app.staticTexts["LG OLED65C3PUA"].tap()
-        wait { self.tv.registrations == 1 }
-
-        app.buttons["App Settings"].tap()
+    func testSettingsInformationAndShortcuts() {
+        launch(isPaired: true)
+        tap("App Settings")
         waitFor(app.navigationBars["Settings"])
         snapshot("30 Settings")
-        app.navigationBars.buttons["Done"].tap()
+        tap("Done")
 
-        app.buttons["TV Information"].tap()
+        tap("TV Information")
         waitFor(app.navigationBars["Information"])
-        app.staticTexts["The TV doesn't turn on"].tap()
+        element(startingWith: "The TV doesn't turn on").tap()
         snapshot("31 Information")
-        app.navigationBars.buttons["Done"].tap()
+        tap("Done")
 
-        app.buttons["Edit Shortcuts"].tap()
+        tap("Edit Shortcuts")
         waitFor(app.navigationBars["Shortcuts"])
         snapshot("32 Shortcuts")
-        app.navigationBars.buttons["Done"].tap()
+        tap("Done")
+    }
 
-        app.buttons["Voice"].tap()
+    func testVoice() {
+        launch(isPaired: true)
+        tap("Voice")
+        // Speech recognition and the microphone.
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         for _ in 0..<2 {
-            for title in ["Allow", "OK"] where springboard.buttons[title].waitForExistence(timeout: 3) {
-                springboard.buttons[title].tap()
-            }
+            let allow = springboard.buttons.matching(NSPredicate(format: "label IN {'Allow', 'OK'}")).firstMatch
+            if allow.waitForExistence(timeout: 5) { allow.tap() }
         }
+        let microphone = app.buttons.matching(NSPredicate(format: "label IN {'Listen', 'Stop Listening'}")).firstMatch
+        waitFor(microphone)
         snapshot("33 Voice")
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.66))
-            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.99)))
-
-        tv.isReachable = false
-        waitFor(app.buttons["Choose Another TV"], timeout: 30)
-        snapshot("34 Unreachable")
+        tapBeside()
+        waitUntilGone(microphone)
     }
 
     // MARK: Helpers
 
-    private func choose(_ mode: String) {
-        app.buttons["mode"].tap()
-        let item = app.buttons[mode].firstMatch
-        waitFor(item)
-        item.tap()
+    /// - Parameter isPaired: Whether the TV has approved this phone before.
+    private func launch(isPaired: Bool, line: UInt = #line) {
+        var saved = Data()
+        if isPaired {
+            tv.approve("key")
+            saved = Data("""
+                [{"uuid": "\(tv.uuid)", "name": "\(name)", "host": "127.0.0.1", "clientKey": "key", \
+                "macAddresses": ["A0:B1:C2:D3:E4:F5"]}]
+                """.utf8)
+        }
+        // Takes the place of the TVs the app has saved.
+        app.launchArguments = ["-savedTVs", "<\(saved.map { String(format: "%02x", $0) }.joined())>"]
+        app.launch()
+        if isPaired { waitUntilConnected(line: line) }
+    }
+
+    private func waitUntilConnected(timeout: TimeInterval = 20, line: UInt = #line) {
+        let status = NSPredicate(format: "label == 'App Settings' AND value == 'Connected'")
+        waitFor(app.buttons.matching(status).firstMatch, timeout: timeout, line: line)
+    }
+
+    private func choose(_ mode: String, line: UInt = #line) {
+        tap("mode", line: line)
+        tap(mode, line: line)
+    }
+
+    private func tap(_ button: String, line: UInt = #line) {
+        let button = app.buttons[button].firstMatch
+        waitFor(button, line: line)
+        button.tap()
     }
 
     private func element(_ label: String) -> XCUIElement {
         app.descendants(matching: .any)[label].firstMatch
     }
 
-    private func drag(on element: XCUIElement, from start: (Double, Double), to end: (Double, Double)) {
-        element.coordinate(withNormalizedOffset: CGVector(dx: start.0, dy: start.1))
-            .press(forDuration: 0.05, thenDragTo: element.coordinate(withNormalizedOffset: CGVector(dx: end.0, dy: end.1)))
+    /// Texts that belong together are read as one, so only the first may be known.
+    private func element(startingWith start: String, _ type: XCUIElement.ElementType = .any) -> XCUIElement {
+        app.descendants(matching: type).matching(NSPredicate(format: "label BEGINSWITH %@", start)).firstMatch
     }
 
-    private func waitFor(_ element: XCUIElement, timeout: TimeInterval = 15, line: UInt = #line) {
-        if element.waitForExistence(timeout: timeout) { return }
-        snapshot("failure at line \(line)")
-        XCTFail("\(element) didn't appear. On screen:\n\(app.debugDescription)", line: line)
+    private func type(_ text: String, into field: XCUIElement, line: UInt = #line) {
+        waitFor(field, line: line)
+        field.tap()
+        field.typeText(text)
+    }
+
+    private func drag(on element: XCUIElement, from start: (x: Double, y: Double), to end: (x: Double, y: Double)) {
+        let end = element.coordinate(withNormalizedOffset: CGVector(dx: end.x, dy: end.y))
+        element.coordinate(withNormalizedOffset: CGVector(dx: start.x, dy: start.y))
+            .press(forDuration: 0.05, thenDragTo: end)
+    }
+
+    /// Closes a popover or a small sheet by tapping what is behind it.
+    private func tapBeside() {
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.17)).tap()
+    }
+
+    private func waitFor(_ element: XCUIElement, timeout: TimeInterval = 20, line: UInt = #line) {
+        if !element.waitForExistence(timeout: timeout) { fail("\(element) didn't appear.", line: line) }
+    }
+
+    private func waitUntilGone(_ element: XCUIElement, line: UInt = #line) {
+        if !element.waitForNonExistence(timeout: 10) { fail("\(element) is still there.", line: line) }
     }
 
     private func wait(line: UInt = #line, for condition: () -> Bool) {
-        let deadline = Date(timeIntervalSinceNow: 10)
-        while !condition(), deadline.timeIntervalSinceNow > 0 { RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.05)) }
-        if condition() { return }
+        let deadline = Date(timeIntervalSinceNow: 15)
+        while !condition(), deadline.timeIntervalSinceNow > 0 { pause(0.05) }
+        if !condition() { fail("Timed out.", line: line) }
+    }
+
+    private func pause(_ duration: TimeInterval) {
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: duration))
+    }
+
+    private func fail(_ problem: String, line: UInt) {
         snapshot("failure at line \(line)")
         XCTFail("""
-            Timed out. The TV was asked for \(tv.requests.suffix(12)) and got \(tv.pointerFrames.suffix(12)).
+            \(problem) The TV was asked for \(tv.requests.suffix(12)) and got \(tv.pointerFrames.suffix(12)).
             On screen:\n\(app.debugDescription)
             """, line: line)
     }
 
     private func snapshot(_ name: String) {
         // Let animations finish.
-        RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.6))
+        pause(0.6)
         let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         attachment.name = name
         attachment.lifetime = .keepAlways

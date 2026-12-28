@@ -36,7 +36,7 @@ struct Header: View {
                         .foregroundStyle(Theme.ink)
                         .lineLimit(1)
                         .minimumScaleFactor(0.75)
-                    Image(systemName: "chevron.down").font(.footnote.weight(.bold))
+                    Image(systemName: "chevron.down").font(.footnote.weight(.bold)).accessibilityHidden(true)
                 }
                 .frame(minHeight: 44)
             }

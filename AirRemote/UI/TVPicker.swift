@@ -17,8 +17,9 @@ struct TVPicker: View {
                         remote.select(tv)
                         done()
                     } label: {
-                        row(tv)
+                        TVRow(name: tv.name, detail: tv.host, isSelected: tv.id == remote.tv?.id)
                     }
+                    .accessibilityAddTraits(tv.id == remote.tv?.id ? .isSelected : [])
                 }
                 status
             } footer: {
@@ -39,6 +40,8 @@ struct TVPicker: View {
                         remote.select(host: address)
                         done()
                     }
+                    // Otherwise the whole row is the button.
+                    .buttonStyle(.borderless)
                     .disabled(IPv4(address) == nil)
                 }
             } header: {
@@ -59,19 +62,6 @@ struct TVPicker: View {
         }
     }
 
-    private func row(_ tv: FoundTV) -> some View {
-        HStack(spacing: 14) {
-            Image(systemName: "tv").foregroundStyle(Theme.lavender)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(tv.name).foregroundStyle(Theme.ink)
-                Text(tv.host).font(.footnote).foregroundStyle(Theme.faintInk)
-            }
-            Spacer()
-            if tv.id == remote.tv?.id { Image(systemName: "checkmark").foregroundStyle(Theme.lavender) }
-        }
-        .contentShape(.rect)
-    }
-
     @ViewBuilder private var status: some View {
         switch finder.problem {
         case .noWiFi:
@@ -85,6 +75,28 @@ struct TVPicker: View {
                 Text(finder.tvs.isEmpty ? "Looking for TVs…" : "Looking for more…").foregroundStyle(Theme.faintInk)
             }
         }
+    }
+}
+
+/// A TV in a list.
+struct TVRow: View {
+    let name: String
+    let detail: String
+    let isSelected: Bool
+
+    var body: some View {
+        HStack(spacing: 14) {
+            Image(systemName: "tv").foregroundStyle(Theme.lavender).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(name).foregroundStyle(Theme.ink)
+                Text(detail).font(.footnote).foregroundStyle(Theme.faintInk)
+            }
+            Spacer()
+            if isSelected {
+                Image(systemName: "checkmark").foregroundStyle(Theme.lavender).accessibilityHidden(true)
+            }
+        }
+        .contentShape(.rect)
     }
 }
 

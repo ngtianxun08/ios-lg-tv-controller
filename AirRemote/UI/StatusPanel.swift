@@ -98,6 +98,7 @@ struct StatusPanel: View {
                     .font(.system(size: 44, weight: .light))
                     .foregroundStyle(Theme.lavender)
                     .padding(.bottom, 6)
+                    .accessibilityHidden(true)
             }
             Text(title).font(.title3.weight(.semibold)).foregroundStyle(Theme.ink)
             if let detail { Text(detail).font(.subheadline).foregroundStyle(Theme.faintInk) }

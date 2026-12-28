@@ -62,7 +62,9 @@ struct AppsPanel: View {
                     remote.show(input.id, title: input.title)
                 } label: {
                     HStack(spacing: 14) {
-                        Image(systemName: "rectangle.on.rectangle").foregroundStyle(Theme.lavender)
+                        Image(systemName: "rectangle.on.rectangle")
+                            .foregroundStyle(Theme.lavender)
+                            .accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(input.title).font(.callout.weight(.semibold)).foregroundStyle(Theme.ink)
                             Text(input.isConnected ? input.id.replacingOccurrences(of: "_", with: " ") : "Nothing connected")

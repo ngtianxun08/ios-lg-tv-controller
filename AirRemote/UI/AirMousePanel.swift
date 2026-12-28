@@ -79,7 +79,10 @@ private struct PointerHelp: View {
         VStack(alignment: .leading, spacing: 16) {
             ForEach(tips, id: \.text) { tip in
                 HStack(alignment: .firstTextBaseline, spacing: 12) {
-                    Image(systemName: tip.symbol).foregroundStyle(Theme.lavender).frame(width: 24)
+                    Image(systemName: tip.symbol)
+                        .foregroundStyle(Theme.lavender)
+                        .frame(width: 24)
+                        .accessibilityHidden(true)
                     Text(tip.text).foregroundStyle(Theme.ink).fixedSize(horizontal: false, vertical: true)
                 }
             }

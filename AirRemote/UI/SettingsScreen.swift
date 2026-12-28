@@ -10,12 +10,17 @@ struct SettingsScreen: View {
             List {
                 Section("TV") {
                     ForEach(remote.savedTVs) { tv in
+                        let isSelected = tv.id == remote.tv?.id
                         Button {
-                            if tv.id != remote.tv?.id { remote.select(tv) }
+                            if !isSelected { remote.select(tv) }
                             dismiss()
                         } label: {
-                            row(tv)
+                            TVRow(name: tv.name, detail: isSelected ? remote.status.title : tv.host, isSelected: isSelected)
+                                .contextMenu {
+                                    Button("Remove", systemImage: "trash", role: .destructive) { remote.forget(tv) }
+                                }
                         }
+                        .accessibilityAddTraits(isSelected ? .isSelected : [])
                         .swipeActions {
                             Button("Remove", role: .destructive) { remote.forget(tv) }
                         }
@@ -45,25 +50,10 @@ struct SettingsScreen: View {
         }
     }
 
-    private func row(_ tv: SavedTV) -> some View {
-        HStack(spacing: 14) {
-            Image(systemName: "tv").foregroundStyle(Theme.lavender)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(tv.name).foregroundStyle(Theme.ink)
-                Text(tv.id == remote.tv?.id ? remote.status.title : tv.host)
-                    .font(.footnote)
-                    .foregroundStyle(Theme.faintInk)
-            }
-            Spacer()
-            if tv.id == remote.tv?.id { Image(systemName: "checkmark").foregroundStyle(Theme.lavender) }
-        }
-        .contentShape(.rect)
-        .contextMenu { Button("Remove", systemImage: "trash", role: .destructive) { remote.forget(tv) } }
-    }
-
     private func speed(_ title: String, _ value: Binding<Double>) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(title)
+            // The slider says it, too.
+            Text(title).accessibilityHidden(true)
             Slider(value: value, in: 0.4...2, step: 0.1) {
                 Text(title)
             } minimumValueLabel: {

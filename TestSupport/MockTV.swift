@@ -91,6 +91,9 @@ final class MockTV: @unchecked Sendable {
         lock.withLock { apps += (1...count).map { ("com.example.app\($0)", "Example App Number \($0)") } }
     }
 
+    /// What the viewer did when the phone connected for the first time.
+    func approve(_ clientKey: String) { lock.withLock { _ = knownKeys.insert(clientKey) } }
+
     func forgetPhones() { lock.withLock { knownKeys = [] } }
 
     func dropConnections() { lock.withLock { closeAll() } }
