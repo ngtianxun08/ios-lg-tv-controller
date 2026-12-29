@@ -423,38 +423,43 @@ struct RemoteTests {
         #expect(remote.notice == nil)
     }
 
-    // MARK: Headphones
+    // MARK: Sound output
 
-    @Test(arguments: [true, false])
-    func aShortcutConnectsHeadphonesAndDisconnectsThem(tvAnnouncesThem: Bool) async throws {
-        tv.announcesHeadphones = tvAnnouncesThem
+    @Test func sendsTheSoundToBluetoothAndBackToWhereItWent() async throws {
+        tv.soundOutput = "external_arc"
         let remote = try await makeRemote(paired: true)
         defer { remote.suspend() }
-        try await expect { remote.state.bluetoothDevices.count == 1 }
-        let shortcut = Shortcut(try #require(remote.state.bluetoothDevices.first))
-        #expect(shortcut.title == MockTV.headphones.name)
-        #expect(!remote.isOn(shortcut))
+        try await expect { remote.state.speaker == "external_arc" }
+        #expect(!remote.isOn(.bluetooth))
 
-        remote.run(shortcut)
-        try await expect { !tv.calls(to: "com.webos.service.apiadapter/audio/changeSoundOutput").isEmpty }
-        #expect(tv.calls(to: "com.webos.service.apiadapter/audio/changeSoundOutput") == [#"{"output":"bt_soundbar"}"#])
-        #expect(tv.headphonesAreConnected)
-        #expect(remote.isOn(shortcut))
+        remote.run(.bluetooth)
+        try await expect { remote.isOn(.bluetooth) }
+        #expect(tv.soundOutput == "bt_soundbar")
 
-        remote.run(shortcut)
-        try await expect { !remote.isOn(shortcut) }
-        #expect(!tv.headphonesAreConnected)
+        remote.run(.bluetooth)
+        try await expect { !remote.isOn(.bluetooth) }
+        #expect(tv.soundOutput == "external_arc")
     }
 
-    @Test func saysSoWhenHeadphonesDoNotConnect() async throws {
-        tv.headphonesAreInReach = false
+    @Test func opensTheTVsMenuWhenNoHeadphonesAreConnected() async throws {
+        tv.headphonesAreConnected = false
         let remote = try await makeRemote(paired: true)
         defer { remote.suspend() }
-        remote.bluetoothLimit = .seconds(1)
-        try await expect { remote.state.bluetoothDevices.count == 1 }
-        remote.run(Shortcut(try #require(remote.state.bluetoothDevices.first)))
-        try await expect { remote.notice?.contains("didn't connect") == true }
-        #expect(tv.calls(to: "com.webos.service.apiadapter/audio/changeSoundOutput").isEmpty)
+        remote.run(.bluetooth)
+        try await expect { remote.notice == "On the TV, choose your headphones, then Connect." }
+        #expect(tv.calls(to: "system.launcher/launch") == [
+            #"{"id":"com.palm.app.settings","params":{"target":"Bluetooth"}}"#
+        ])
+        #expect(!remote.isOn(.bluetooth))
+    }
+
+    @Test func saysSoWhenTheTVHasNoBluetooth() async throws {
+        tv.hasBluetooth = false
+        let remote = try await makeRemote(paired: true)
+        defer { remote.suspend() }
+        remote.run(.bluetooth)
+        try await expect { remote.notice == "This TV can't send its sound to Bluetooth." }
+        #expect(!remote.isOn(.bluetooth))
     }
 
     // MARK: Several TVs

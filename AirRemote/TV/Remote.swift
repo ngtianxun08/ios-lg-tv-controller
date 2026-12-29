@@ -36,8 +36,6 @@ final class Remote {
     @ObservationIgnored var wakeLimit = Duration.seconds(25)
     /// How long a TV may claim to be on after it was asked to turn off.
     @ObservationIgnored var shutdownLimit = Duration.seconds(8)
-    /// How long the TV may take to connect headphones. Its own menu waits as long.
-    @ObservationIgnored var bluetoothLimit = Duration.seconds(30)
 
     @ObservationIgnored private let connector: TVConnector
     @ObservationIgnored private let sendWakeUp: @Sendable (SavedTV) async -> Void
@@ -273,11 +271,11 @@ final class Remote {
     private static let feeds: [(uri: String, apply: @Sendable (inout TVState, JSON) -> Void)] = [
         (SSAPURI.powerState, { $0.apply(power: $1) }),
         (SSAPURI.volume, { $0.apply(volume: $1) }),
+        (SSAPURI.soundOutput, { $0.apply(soundOutput: $1) }),
         (SSAPURI.foregroundApp, { $0.foregroundAppID = $1["appId"]?.string }),
         (SSAPURI.keyboard, { $0.apply(keyboard: $1) }),
         (SSAPURI.launchPoints, { $0.apply(launchPoints: $1) }),
         (SSAPURI.inputs, { $0.apply(inputs: $1) }),
-        (SSAPURI.bluetoothDevices, { $0.apply(bluetooth: $1) }),
     ]
 
     func receive(_ payload: JSON, from source: TVConnection, _ apply: (inout TVState, JSON) -> Void) {

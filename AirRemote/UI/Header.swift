@@ -98,15 +98,10 @@ struct ActionsMenu: View {
                     }
                 }
             }
-            if !remote.state.bluetoothDevices.isEmpty {
-                Menu("Bluetooth", systemImage: "headphones") {
-                    ForEach(remote.state.bluetoothDevices) { device in
-                        Button { remote.run(Shortcut(device)) } label: {
-                            Text(device.title)
-                            if device.isConnected { Text("Connected") }
-                        }
-                    }
-                }
+            Button { remote.run(.bluetooth) } label: {
+                Text("Bluetooth")
+                if remote.state.isOnBluetooth { Text("On") }
+                Image(systemName: "headphones")
             }
             Section {
                 let isScreenOff = remote.state.power == .screenOff

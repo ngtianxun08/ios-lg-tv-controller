@@ -51,41 +51,28 @@ extension Remote {
         request(SSAPURI.setMute, ["mute": .bool(muted)], orNotice: "The sound can't be muted on this TV.")
     }
 
-    /// Connects headphones or a speaker that was paired with the TV and sends the sound there, or disconnects them.
-    private func setBluetooth(_ deviceID: String, connected: Bool, title: String) {
+    /// Sends the sound to Bluetooth headphones, or back to where it went before.
+    func setBluetooth(on: Bool) {
         perform { connection in
-            if connected { self.notice = "Connecting \(title)…" }
             Task {
                 do {
-                    let uri = connected ? SSAPURI.connectBluetooth : SSAPURI.disconnectBluetooth
-                    let deadline = ContinuousClock.now + self.bluetoothLimit
+                    let output = on ? TVState.bluetooth : self.state.speaker
+                    try await connection.client.request(SSAPURI.setSoundOutput, ["output": .string(output)])
+                    guard on else { return }
+                    // The TV accepts this without headphones, too, but goes back to its speakers at once.
+                    try await Task.sleep(for: .seconds(1.5))
+                    guard !self.state.isOnBluetooth else { return }
+                    // Connecting headphones is reserved for LG's own apps.
                     try await connection.client.request(
-                        uri, ["address": .string(deviceID)], timeout: self.bluetoothLimit)
-                    // The answer doesn't mean that it worked. The headphones may be off, for example.
-                    while true {
-                        let devices = try await connection.client.request(SSAPURI.bluetoothDevices)
-                        self.receive(devices, from: connection) { $0.apply(bluetooth: $1) }
-                        if self.isConnected(deviceID) == connected { break }
-                        guard .now < deadline else { throw SSAPError.timedOut }
-                        try await Task.sleep(for: .seconds(1))
-                    }
-                    if connected {
-                        // Some TVs have already done this by themselves.
-                        _ = try? await connection.client.request(SSAPURI.setSoundOutput, ["output": "bt_soundbar"])
-                    }
-                } catch SSAPError.closed {
-                    // The connection is gone. The status already says so.
+                        SSAPURI.launch, ["id": "com.palm.app.settings", "params": ["target": "Bluetooth"]])
+                    self.notice = "On the TV, choose your headphones, then Connect."
+                } catch SSAPError.refused {
+                    self.notice = "This TV can't send its sound to Bluetooth."
                 } catch {
-                    self.notice = connected
-                        ? "\(title) didn't connect. Check that it's on and not in use by another device."
-                        : "The TV couldn't disconnect \(title)."
+                    // The connection is gone. The status already says so.
                 }
             }
         }
-    }
-
-    private func isConnected(_ deviceID: String) -> Bool {
-        state.bluetoothDevices.contains { $0.id == deviceID && $0.isConnected }
     }
 
     // MARK: Text
@@ -184,7 +171,7 @@ extension Remote {
         case .key(let key): press(key)
         case .app(let id): launch(id, title: shortcut.title)
         case .input(let id): show(id, title: shortcut.title)
-        case .bluetooth(let id): setBluetooth(id, connected: !isOn(shortcut), title: shortcut.title)
+        case .bluetooth: setBluetooth(on: !isOn(shortcut))
         case .power: togglePower()
         case .screenOff: setScreen(on: isOn(shortcut))
         }
@@ -193,7 +180,7 @@ extension Remote {
     /// Whether the shortcut has switched something on that it switches off next time.
     func isOn(_ shortcut: Shortcut) -> Bool {
         switch shortcut.action {
-        case .bluetooth(let id): isConnected(id)
+        case .bluetooth: state.isOnBluetooth
         case .screenOff: state.power == .screenOff
         case .key, .app, .input, .power: false
         }

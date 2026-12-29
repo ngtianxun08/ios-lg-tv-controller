@@ -193,15 +193,14 @@ final class RemoteUITests: XCTestCase {
         XCTAssertGreaterThan(tv.wakeUps, 0)
     }
 
-    func testConnectsHeadphones() {
+    func testSendsTheSoundToBluetooth() {
         launch(isPaired: true)
         tap("Actions")
         tap("Bluetooth")
-        waitFor(app.buttons[MockTV.headphones.name])
-        snapshot("15 Headphones")
-        tap(MockTV.headphones.name)
-        wait { self.tv.headphonesAreConnected }
-        snapshot("16 Connecting Headphones")
+        wait { self.tv.soundOutput == "bt_soundbar" }
+        tap("Actions")
+        waitFor(element(startingWith: "Bluetooth"))
+        snapshot("15 Bluetooth")
     }
 
     // MARK: Other screens
@@ -221,7 +220,7 @@ final class RemoteUITests: XCTestCase {
 
         tap("Edit Shortcuts")
         waitFor(app.navigationBars["Shortcuts"])
-        waitFor(element(startingWith: "Add \(MockTV.headphones.name)"))
+        waitFor(element(startingWith: "Add Bluetooth"))
         snapshot("32 Shortcuts")
         tap("Done")
     }

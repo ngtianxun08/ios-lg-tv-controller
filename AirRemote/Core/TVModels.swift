@@ -70,22 +70,6 @@ struct TVInput: Codable, Hashable, Identifiable, Sendable {
     }
 }
 
-/// Headphones or a speaker that was paired with the TV.
-struct BluetoothDevice: Hashable, Identifiable, Sendable {
-    /// Its Bluetooth address.
-    var id: String
-    var title: String
-    var isConnected: Bool
-
-    init?(device: JSON) {
-        // The TV hides some devices from its own menu, too.
-        guard let id = device["address"]?.string, device["display"]?.bool != false else { return nil }
-        self.id = id
-        title = device["name"]?.string ?? id
-        isConnected = device["state"]?.string == "connected"
-    }
-}
-
 /// What the TV last told us about itself.
 struct TVState: Hashable, Sendable {
     enum Power: Hashable, Sendable { case on, screenOff, off }
@@ -94,10 +78,13 @@ struct TVState: Hashable, Sendable {
     /// Nil when the sound goes to equipment that doesn't report a level.
     var volume: Int?
     var isMuted = false
+    /// Whether the sound goes to Bluetooth headphones or a Bluetooth speaker.
+    var isOnBluetooth = false
+    /// Where the sound goes otherwise.
+    var speaker = "tv_speaker"
     var foregroundAppID: String?
     var apps: [TVApp] = []
     var inputs: [TVInput] = []
-    var bluetoothDevices: [BluetoothDevice] = []
     /// Whether a text field on the TV is waiting for input.
     var isTextFieldFocused = false
 
@@ -107,6 +94,15 @@ struct TVState: Hashable, Sendable {
         volume = status["volume"]?.int.flatMap { $0 < 0 ? nil : $0 }
         isMuted = ["muteStatus", "muted", "mute"].lazy.compactMap { status[$0]?.bool }.first ?? isMuted
     }
+
+    mutating func apply(soundOutput payload: JSON) {
+        guard let output = payload["soundOutput"]?.string else { return }
+        isOnBluetooth = output == Self.bluetooth
+        if !isOnBluetooth { speaker = output }
+    }
+
+    /// LG's name for every kind of Bluetooth audio device.
+    static let bluetooth = "bt_soundbar"
 
     mutating func apply(power payload: JSON) {
         // The TV announces a shutdown in `processing` while `state` still says "Active".
@@ -133,11 +129,6 @@ struct TVState: Hashable, Sendable {
     mutating func apply(inputs payload: JSON) {
         guard let devices = payload["devices"]?.array else { return }
         inputs = devices.compactMap(TVInput.init(device:))
-    }
-
-    mutating func apply(bluetooth payload: JSON) {
-        guard let devices = payload["devices"]?.array else { return }
-        bluetoothDevices = devices.compactMap(BluetoothDevice.init(device:))
     }
 
     mutating func apply(keyboard payload: JSON) {

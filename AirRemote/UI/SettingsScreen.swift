@@ -22,7 +22,8 @@ struct SettingsScreen: View {
                         }
                         .accessibilityAddTraits(isSelected ? .isSelected : [])
                         .swipeActions {
-                            Button("Remove", role: .destructive) { remote.forget(tv) }
+                            // Without this, it would have the app's colour instead of the usual red.
+                            Button("Remove", role: .destructive) { remote.forget(tv) }.tint(.red)
                         }
                     }
                     NavigationLink("Add a TV") { TVPicker { dismiss() } }

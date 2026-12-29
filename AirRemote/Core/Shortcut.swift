@@ -4,8 +4,7 @@ struct Shortcut: Codable, Hashable, Identifiable, Sendable {
         case key(RemoteKey)
         case app(String)
         case input(String)
-        /// Headphones or a speaker, by Bluetooth address.
-        case bluetooth(String)
+        case bluetooth
         case power
         case screenOff
     }
@@ -22,7 +21,6 @@ struct Shortcut: Codable, Hashable, Identifiable, Sendable {
 
     init(_ app: TVApp) { self.init(app.title, .app(app.id)) }
     init(_ input: TVInput) { self.init(input.title, .input(input.id)) }
-    init(_ device: BluetoothDevice) { self.init(device.title, .bluetooth(device.id)) }
 
     /// Shown instead of the title. Apps and inputs are recognised by name.
     var symbol: String? {
@@ -40,6 +38,7 @@ struct Shortcut: Codable, Hashable, Identifiable, Sendable {
     static let browser = Shortcut("Web Browser", .app("com.webos.app.browser"))
     static let youTube = Shortcut("YouTube", .app("youtube.leanback.v4"))
     static let power = Shortcut("Power", .power)
+    static let bluetooth = Shortcut("Bluetooth", .bluetooth)
     static let screenOff = Shortcut("Screen Off", .screenOff)
 
     static let defaults = [settings, netflix, browser, youTube, power]
@@ -48,7 +47,7 @@ struct Shortcut: Codable, Hashable, Identifiable, Sendable {
     static let limit = 5
 
     /// Choices that exist on every TV, connected or not.
-    static let builtIn: [Shortcut] = defaults + [screenOff] + [
+    static let builtIn: [Shortcut] = defaults + [bluetooth, screenOff] + [
         RemoteKey.home, .back, .quickSettings, .mute, .volumeDown, .volumeUp, .play, .pause,
         .channelDown, .channelUp, .guide, .captions, .inputPicker,
     ].map { Shortcut($0.title, .key($0)) }

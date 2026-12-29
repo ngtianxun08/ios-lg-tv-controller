@@ -86,18 +86,13 @@ actor SSAPClient {
     }
 
     /// Calls `handle` with the current value and every later change until the
-    /// connection closes, or only with the current value if the TV doesn't offer changes.
+    /// connection closes. Returns early if the TV doesn't offer this.
     func follow(_ uri: String, handle: @Sendable (JSON) async -> Void) async {
         guard let replies = try? await exchange(.subscribe, uri) else { return }
-        var isFirst = true
         for await reply in replies {
             // Individual updates may be errors, for example while an app is closing.
-            if let payload = try? result(of: reply, from: uri) {
-                await handle(payload)
-            } else if isFirst, let payload = try? await request(uri) {
-                await handle(payload)
-            }
-            isFirst = false
+            guard let payload = try? result(of: reply, from: uri) else { continue }
+            await handle(payload)
         }
     }
 
