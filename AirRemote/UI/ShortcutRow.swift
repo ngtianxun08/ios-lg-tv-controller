@@ -52,7 +52,8 @@ struct ShortcutRow: View {
         } else {
             Text(shortcut.title)
                 .font(.subheadline.weight(.semibold))
-                .lineLimit(2)
+                // A single word would be hyphenated instead of shrunk.
+                .lineLimit(shortcut.title.contains(" ") ? 2 : 1)
                 .minimumScaleFactor(0.7)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 3)
