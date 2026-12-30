@@ -1,0 +1,144 @@
+name: Build
+
+on:
+  push:
+    paths-ignore: ["**.md", "docs/**"]
+  workflow_dispatch:
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test on a ${{ matrix.screen }} iPhone
+    runs-on: xcode-27
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        screen: [large, small]
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Create a simulator
+        id: simulator
+        run: echo "id=$(python3 scripts/simulator.py ${{ matrix.screen }})" >> "$GITHUB_OUTPUT"
+
+      - name: Build
+        id: build
+        run: |
+          mkdir -p build/logs
+          xcodebuild build-for-testing -project AirRemote.xcodeproj -scheme AirRemote \
+            -destination "id=${{ steps.simulator.outputs.id }}" -derivedDataPath build/DerivedData \
+            > build/logs/build.log || { grep -E 'error:' build/logs/build.log || tail -60 build/logs/build.log; exit 1; }
+
+      - name: Unit tests
+        timeout-minutes: 8
+        run: scripts/test.sh ${{ steps.simulator.outputs.id }} AirRemoteTests
+
+      - name: UI tests
+        # Also when a unit test has failed.
+        if: always() && steps.build.outcome == 'success'
+        timeout-minutes: 15
+        run: scripts/test.sh ${{ steps.simulator.outputs.id }} AirRemoteUITests
+
+      - name: Export screenshots
+        if: always() && steps.build.outcome == 'success'
+        run: python3 scripts/screenshots.py build/AirRemoteUITests.xcresult build/screenshots
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: screenshots-${{ matrix.screen }}
+          path: |
+            build/screenshots
+            build/logs
+
+  package:
+    name: Package for iPhone
+    runs-on: xcode-27
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Archive
+        run: scripts/archive.sh ${{ github.run_number }}
+
+      - name: Describe the app for AltStore
+        run: |
+          python3 scripts/altstore_source.py build/Payload/AirRemote.app build/AirRemote.ipa \
+            "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/build-${{ github.run_number }}/AirRemote.ipa" \
+            "$GITHUB_REPOSITORY" "$GITHUB_SHA" | tee build/altstore-source.json
+
+      - uses: actions/upload-artifact@v7
+        with:
+          path: build/AirRemote.ipa
+          archive: false
+
+      - uses: actions/upload-artifact@v7
+        with:
+          path: build/altstore-source.json
+          archive: false
+
+  release:
+    name: Release
+    needs: [test, package]
+    if: github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: AirRemote.ipa
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: altstore-source.json
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "build-${{ github.run_number }}" AirRemote.ipa altstore-source.json \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest \
+            --title "Air Remote, build ${{ github.run_number }}" \
+            --notes "The README explains how to install this on an iPhone."
+
+  # Runs once the App Store Connect settings described in the README exist.
+  testflight:
+    name: Upload to TestFlight
+    needs: [test, package]
+    if: github.ref_name == github.event.repository.default_branch && vars.APPLE_TEAM_ID != ''
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Archive
+        run: scripts/archive.sh ${{ github.run_number }}
+
+      - name: Sign and upload
+        env:
+          TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+          KEY_ID: ${{ vars.ASC_KEY_ID }}
+          ISSUER_ID: ${{ vars.ASC_ISSUER_ID }}
+          PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+        run: |
+          key="$RUNNER_TEMP/AuthKey.p8"
+          trap 'rm -f "$key"' EXIT
+          (umask 077; printf '%s\n' "$PRIVATE_KEY" > "$key")
+          plutil -create xml1 build/ExportOptions.plist
+          plutil -insert method -string app-store-connect build/ExportOptions.plist
+          plutil -insert destination -string upload build/ExportOptions.plist
+          plutil -insert signingStyle -string automatic build/ExportOptions.plist
+          plutil -insert teamID -string "$TEAM_ID" build/ExportOptions.plist
+          xcodebuild -exportArchive -archivePath build/AirRemote.xcarchive \
+            -exportOptionsPlist build/ExportOptions.plist -exportPath build/export \
+            -allowProvisioningUpdates -authenticationKeyPath "$key" \
+            -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER_ID"
