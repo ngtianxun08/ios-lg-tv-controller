@@ -101,6 +101,10 @@ Turning the TV off always works. Turning it on needs the TV to stay reachable in
 iPhone apps may not send network broadcasts without a special permission from Apple. Air Remote therefore sends the
 wake-up packet to the TV's last address, which some TVs and routers ignore in deep standby.
 
+## Privacy
+
+The app collects nothing. The TVs you pair and their keys are saved on your iPhone and in its backups, nowhere else.
+
 ## Development
 
 | Folder | Contents |
@@ -124,4 +128,11 @@ The protocol isn't documented by LG. This app follows what
 [lgtv2](https://github.com/hobbyquaker/lgtv2) and [aiowebostv](https://github.com/home-assistant-libs/aiowebostv) have
 worked out.
 
-Air Remote is not made by or affiliated with LG Electronics.
+## License
+
+[MIT](LICENSE). You may use, change and pass on this app, as long as you keep the copyright notice.
+
+The signed pairing request in `Registration.swift` isn't covered by that. It is LG's own test certificate, which
+open-source webOS clients such as lgtv2 share.
+
+Air Remote is not made by or affiliated with LG Electronics. LG and webOS are trademarks of LG Electronics.
