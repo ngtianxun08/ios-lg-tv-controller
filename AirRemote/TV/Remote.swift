@@ -28,7 +28,7 @@ final class Remote {
     private(set) var tv: SavedTV?
     private(set) var savedTVs: [SavedTV] { didSet { store.tvs = savedTVs } }
     private(set) var state = TVState()
-    /// Something to tell the user briefly, usually what didn't work.
+    /// Something that didn't work, to be shown briefly.
     var notice: String?
 
     @ObservationIgnored private(set) var connection: TVConnection?
@@ -271,7 +271,6 @@ final class Remote {
     private static let feeds: [(uri: String, apply: @Sendable (inout TVState, JSON) -> Void)] = [
         (SSAPURI.powerState, { $0.apply(power: $1) }),
         (SSAPURI.volume, { $0.apply(volume: $1) }),
-        (SSAPURI.soundOutput, { $0.apply(soundOutput: $1) }),
         (SSAPURI.foregroundApp, { $0.foregroundAppID = $1["appId"]?.string }),
         (SSAPURI.keyboard, { $0.apply(keyboard: $1) }),
         (SSAPURI.launchPoints, { $0.apply(launchPoints: $1) }),

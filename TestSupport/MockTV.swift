@@ -18,8 +18,6 @@ final class MockTV: @unchecked Sendable {
     var refusesSignedManifest = false
     var hasPowerService = true
     var ignoresTurnOff = false
-    var hasBluetooth = true
-    var headphonesAreConnected = true
     /// Where the app can reach this TV, for the pointer socket.
     var baseURL = "wss://127.0.0.1:3001"
     /// The only address this TV answers at. Nil means any.
@@ -39,7 +37,6 @@ final class MockTV: @unchecked Sendable {
     private var power = "Active"
     private var volume = 12
     private var isMuted = false
-    private var _soundOutput = "tv_speaker"
     private var foregroundApp = "com.webos.app.home"
     private var apps = MockTV.installedApps
 
@@ -102,17 +99,6 @@ final class MockTV: @unchecked Sendable {
     func dropConnections() { lock.withLock { closeAll() } }
 
     func dropPointerSockets() { lock.withLock { sessions.filter(\.isPointer).forEach { $0.end() } } }
-
-    var soundOutput: String {
-        get { lock.withLock { _soundOutput } }
-        set {
-            lock.withLock {
-                _soundOutput = newValue
-                announce("com.webos.service.apiadapter/audio/getSoundOutput")
-                announce("audio/getVolume")
-            }
-        }
-    }
 
     func turnVolume(to level: Int) {
         lock.withLock { volume = level; announce("audio/getVolume") }
@@ -310,7 +296,7 @@ final class MockTV: @unchecked Sendable {
         case "com.webos.service.tvpower/power/getPowerState" where hasPowerService:
             return ["state": power]
         case "audio/getVolume":
-            return ["volumeStatus": ["volume": volume, "muteStatus": isMuted, "maxVolume": 100, "soundOutput": _soundOutput]]
+            return ["volumeStatus": ["volume": volume, "muteStatus": isMuted, "maxVolume": 100, "soundOutput": "tv_speaker"]]
         case "com.webos.applicationManager/getForegroundAppInfo":
             return ["appId": foregroundApp, "windowId": "", "processId": ""]
         case "com.webos.applicationManager/listLaunchPoints":
@@ -321,8 +307,6 @@ final class MockTV: @unchecked Sendable {
             return ["devices": Self.inputs.map { id, label, app, connected in
                 ["id": id, "label": label, "appId": app, "connected": connected, "port": 1] as [String: Any]
             }]
-        case "com.webos.service.apiadapter/audio/getSoundOutput":
-            return ["soundOutput": _soundOutput]
         case "com.webos.service.ime/registerRemoteKeyboard":
             return ["currentWidget": ["focus": isFocused, "contentType": "text", "hiddenText": false]]
         case "com.webos.service.connectionmanager/getinfo":
@@ -357,14 +341,6 @@ final class MockTV: @unchecked Sendable {
             open(input.2)
         case "audio/setVolume": volume = payload["volume"] as? Int ?? volume; announce("audio/getVolume")
         case "audio/setMute": isMuted = payload["mute"] as? Bool ?? isMuted; announce("audio/getVolume")
-        case "com.webos.service.apiadapter/audio/changeSoundOutput":
-            guard let output = payload["output"] as? String, hasBluetooth || output != "bt_soundbar" else {
-                return .failed("500 Application error")
-            }
-            let previous = soundOutput
-            soundOutput = output
-            // Real TVs accept this first, too.
-            if output == "bt_soundbar", !headphonesAreConnected { soundOutput = previous }
         case "com.webos.service.ime/insertText":
             guard isFocused else { return .refused("no text field") }
             _text += payload["text"] as? String ?? ""

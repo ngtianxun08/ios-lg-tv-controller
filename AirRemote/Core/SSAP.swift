@@ -83,8 +83,6 @@ enum SSAPURI {
     static let volume = "ssap://audio/getVolume"
     static let setVolume = "ssap://audio/setVolume"
     static let setMute = "ssap://audio/setMute"
-    static let soundOutput = "ssap://com.webos.service.apiadapter/audio/getSoundOutput"
-    static let setSoundOutput = "ssap://com.webos.service.apiadapter/audio/changeSoundOutput"
     static let foregroundApp = "ssap://com.webos.applicationManager/getForegroundAppInfo"
     static let launchPoints = "ssap://com.webos.applicationManager/listLaunchPoints"
     static let launch = "ssap://system.launcher/launch"

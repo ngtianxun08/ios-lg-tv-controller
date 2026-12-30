@@ -78,10 +78,6 @@ struct TVState: Hashable, Sendable {
     /// Nil when the sound goes to equipment that doesn't report a level.
     var volume: Int?
     var isMuted = false
-    /// Whether the sound goes to Bluetooth headphones or a Bluetooth speaker.
-    var isOnBluetooth = false
-    /// Where the sound goes otherwise.
-    var speaker = "tv_speaker"
     var foregroundAppID: String?
     var apps: [TVApp] = []
     var inputs: [TVInput] = []
@@ -94,15 +90,6 @@ struct TVState: Hashable, Sendable {
         volume = status["volume"]?.int.flatMap { $0 < 0 ? nil : $0 }
         isMuted = ["muteStatus", "muted", "mute"].lazy.compactMap { status[$0]?.bool }.first ?? isMuted
     }
-
-    mutating func apply(soundOutput payload: JSON) {
-        guard let output = payload["soundOutput"]?.string else { return }
-        isOnBluetooth = output == Self.bluetooth
-        if !isOnBluetooth { speaker = output }
-    }
-
-    /// LG's name for every kind of Bluetooth audio device.
-    static let bluetooth = "bt_soundbar"
 
     mutating func apply(power payload: JSON) {
         // The TV announces a shutdown in `processing` while `state` still says "Active".

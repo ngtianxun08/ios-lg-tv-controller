@@ -98,11 +98,7 @@ struct ActionsMenu: View {
                     }
                 }
             }
-            Button { remote.run(.bluetooth) } label: {
-                Text("Bluetooth")
-                if remote.state.isOnBluetooth { Text("On") }
-                Image(systemName: "headphones")
-            }
+            Button("Bluetooth", systemImage: "headphones") { remote.run(.bluetooth) }
             Section {
                 let isScreenOff = remote.state.power == .screenOff
                 Button(isScreenOff ? "Screen On" : "Screen Off", systemImage: isScreenOff ? "sun.max" : "moon") {

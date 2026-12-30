@@ -193,14 +193,11 @@ final class RemoteUITests: XCTestCase {
         XCTAssertGreaterThan(tv.wakeUps, 0)
     }
 
-    func testSendsTheSoundToBluetooth() {
+    func testOpensTheListOfBluetoothDevices() {
         launch(isPaired: true)
         tap("Actions")
         tap("Bluetooth")
-        wait { self.tv.soundOutput == "bt_soundbar" }
-        tap("Actions")
-        waitFor(element(startingWith: "Bluetooth"))
-        snapshot("15 Bluetooth")
+        wait { self.tv.foregroundAppID == "com.palm.app.settings" }
     }
 
     // MARK: Other screens
