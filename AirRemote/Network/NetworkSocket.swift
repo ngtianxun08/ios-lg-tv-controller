@@ -116,9 +116,13 @@ extension DispatchQueue {
 
 extension NWConnection {
     /// Starts the connection and returns once it is established. Cancels it if that fails.
-    func open(within limit: Duration) async throws {
+    /// - Parameter onStart: Called once the system has got to this connection.
+    func open(within limit: Duration, onStart: @escaping @Sendable () -> Void = {}) async throws {
         let (states, updates) = AsyncStream.makeStream(of: State.self)
-        stateUpdateHandler = { updates.yield($0) }
+        stateUpdateHandler = { state in
+            if state == .preparing { onStart() }
+            updates.yield(state)
+        }
         start(queue: .localNetwork)
         do {
             try await withTimeout(limit) {

@@ -1,4 +1,5 @@
 import Foundation
+import os
 import Testing
 import UIKit
 @testable import AirRemote
@@ -99,6 +100,40 @@ struct NetworkTests {
         // Also how a TV is found again after its address changed.
         let saved = SavedTV(uuid: tv.uuid, name: "TV", host: "10.9.8.7")
         #expect(await AddressScan(connector: .network).host(of: saved) == found.host)
+    }
+
+    @Test func triesNoMoreAddressesOnceCancelled() async throws {
+        let tried = OSAllocatedUnfairLock(initialState: 0)
+        let scan = AddressScan(connector: .network) { _, onStart in
+            tried.withLock { $0 += 1 }
+            onStart()
+            try? await Task.sleep(for: .seconds(60))
+            return false
+        }
+        let search = Task { try await scan.run { _ in } }
+        try await expect { tried.withLock { $0 } == 48 }
+        search.cancel()
+        _ = await search.result
+        #expect(tried.withLock { $0 } == 48)
+    }
+
+    /// Otherwise a slow phone gets hundreds of connections to work through before it hears the TV.
+    @Test func waitsUntilTheSystemHasGotToTheLastAddress() async throws {
+        let tried = OSAllocatedUnfairLock(initialState: 0)
+        let scan = AddressScan(connector: .network) { _, onStart in
+            let count = tried.withLock { count in
+                count += 1
+                return count
+            }
+            if count < 5 { onStart() }
+            try? await Task.sleep(for: .seconds(60))
+            return false
+        }
+        let search = Task { try await scan.run { _ in } }
+        defer { search.cancel() }
+        try await expect { tried.withLock { $0 } == 5 }
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(tried.withLock { $0 } == 5)
     }
 
     @Test func wakesATV() async throws {
