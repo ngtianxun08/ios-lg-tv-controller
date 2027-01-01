@@ -2,14 +2,15 @@
 
 An iPhone remote for LG webOS TVs. It talks to the TV directly over your Wi-Fi, without an account or a cloud service.
 
-- **Air Mouse** moves the TV's pointer with a touchpad, or by pointing the iPhone like LG's Magic Remote.
+- **Air Mouse** moves the TV's pointer with a touchpad, or by pointing the iPhone like LG's Magic Remote. Choose Swipe
+  to move through menus as with the arrow keys. A tap with two fingers goes back, one with three goes home.
 - **Remote** has the D-pad, numbers, volume, channels and media keys. Volume, channel and arrow keys repeat while held.
 - **Keyboard** types into the text field that is open on the TV.
 - **Apps** opens any installed app or switches the input.
 - **Voice** understands "volume up", "open Netflix", "HDMI 1" or "turn off". Anything else is typed or searched for.
   iOS turns your speech into text and may use Apple's servers for that.
-- **Shortcuts** at the top hold up to five apps, inputs or keys. One opens the TV's list of Bluetooth devices.
-  Tap the pencil to change them.
+- **Shortcuts** at the top hold up to five apps, inputs or keys. One switches the sound between Bluetooth headphones
+  and the TV, another opens the TV's list of Bluetooth devices. Tap the pencil to change them.
 
 Needs an iPhone with iOS 17 or later and an LG TV with webOS (2014 or later).
 

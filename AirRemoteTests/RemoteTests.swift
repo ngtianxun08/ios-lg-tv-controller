@@ -434,6 +434,60 @@ struct RemoteTests {
         #expect(remote.notice == nil)
     }
 
+    // MARK: Sound output
+
+    @Test func sendsTheSoundToBluetoothAndBackToWhereItWent() async throws {
+        tv.soundOutput = "external_arc"
+        let remote = try await makeRemote(paired: true)
+        defer { remote.suspend() }
+        try await expect { remote.state.speaker == "external_arc" }
+        #expect(!remote.isOn(.bluetoothSound))
+
+        remote.run(.bluetoothSound)
+        try await expect { remote.isOn(.bluetoothSound) }
+        #expect(tv.soundOutput == "bt_soundbar")
+
+        remote.run(.bluetoothSound)
+        try await expect { !remote.isOn(.bluetoothSound) }
+        #expect(tv.soundOutput == "external_arc")
+
+        // Changing one's mind quickly must not look like missing headphones.
+        try await Task.sleep(for: .seconds(2))
+        #expect(remote.notice == nil)
+        #expect(tv.calls(to: "system.launcher/launch").isEmpty)
+    }
+
+    @Test func opensTheListWhenNoBluetoothDeviceIsConnected() async throws {
+        tv.headphonesAreConnected = false
+        let remote = try await makeRemote(paired: true)
+        defer { remote.suspend() }
+        try await expect { remote.state.soundOutput == "tv_speaker" }
+        remote.run(.bluetoothSound)
+        try await expect { remote.notice == "No Bluetooth device is connected. Choose one on the TV." }
+        try await expect { remote.state.foregroundAppID == "com.palm.app.settings" }
+        #expect(!remote.isOn(.bluetoothSound))
+    }
+
+    @Test func saysSoWhenTheTVHasNoBluetooth() async throws {
+        tv.hasBluetooth = false
+        let remote = try await makeRemote(paired: true)
+        defer { remote.suspend() }
+        remote.run(.bluetoothSound)
+        try await expect { remote.notice == "This TV can't send its sound to Bluetooth." }
+        #expect(!remote.isOn(.bluetoothSound))
+    }
+
+    @Test func saysWhyTheTVStaysSilentAfterBluetooth() async throws {
+        tv.soundOutput = "bt_soundbar"
+        tv.turnVolume(to: 0)
+        let remote = try await makeRemote(paired: true)
+        defer { remote.suspend() }
+        try await expect { remote.isOn(.bluetoothSound) && remote.state.volume == 0 }
+        remote.run(.bluetoothSound)
+        try await expect { remote.notice == "The sound is back on the TV, but its volume is 0." }
+        #expect(tv.soundOutput == "tv_speaker")
+    }
+
     // MARK: Several TVs
 
     @Test func forgettingTheCurrentTVDisconnects() async throws {

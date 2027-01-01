@@ -39,6 +39,39 @@ import Testing
     }
 }
 
+@Suite struct SwipeTests {
+    /// The arrow keys for a finger that slides along straight lines. The phone reports it in small steps.
+    private func keys(_ lines: (dx: Double, dy: Double)...) -> [RemoteKey] {
+        var swipe = Swipe()
+        var keys: [RemoteKey] = []
+        for line in lines {
+            for _ in 0..<10 {
+                if let key = swipe.key(afterMoving: line.dx / 10, line.dy / 10) { keys.append(key) }
+            }
+        }
+        return keys
+    }
+
+    @Test func aSwipeIsOneArrowHoweverLongItIs() {
+        #expect(keys((0, -60)) == [.up])
+        #expect(keys((10, 60)) == [.down])
+        #expect(keys((-300, 20)) == [.left])
+        #expect(keys((300, -20)) == [.right])
+    }
+
+    @Test func aFingerThatSlipsIsNoSwipe() {
+        #expect(keys((20, 0)).isEmpty)
+    }
+
+    @Test func aFingerThatTurnsGoesOnInTheNewDirection() {
+        #expect(keys((100, 0), (0, 100), (0, -100)) == [.right, .down, .up])
+    }
+
+    @Test func theCurveOfAThumbIsNoTurn() {
+        #expect(keys((100, 0), (60, 40), (40, 60)) == [.right])
+    }
+}
+
 @Suite struct PointerMotionTests {
     @Test func fastSwipesTravelFurtherPerPoint() {
         let slow = PadMotion.pointerDelta(dx: 1, dy: 0, duration: 1 / 60, speed: 1).dx

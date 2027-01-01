@@ -69,6 +69,19 @@ import Testing
         #expect(!state.isTextFieldFocused)
     }
 
+    @Test func remembersWhereTheSoundWentBeforeBluetooth() {
+        var state = TVState()
+        state.apply(soundOutput: ["subscribed": true, "soundOutput": "bt_soundbar"])
+        #expect(state.isOnBluetooth)
+        #expect(state.speaker == "tv_speaker")
+
+        state.apply(soundOutput: ["soundOutput": "external_arc"])
+        #expect(!state.isOnBluetooth)
+        state.apply(soundOutput: ["soundOutput": "bt_soundbar"])
+        #expect(state.isOnBluetooth)
+        #expect(state.speaker == "external_arc")
+    }
+
     @Test func wakeAddressesLeaveOutWiFiDirect() throws {
         let info = try JSON(parsing: """
             {"wiredInfo":{"macAddress":"a8:23:fe:00:00:01"},"wifiInfo":{"macAddress":"a8:23:fe:00:00:02"},

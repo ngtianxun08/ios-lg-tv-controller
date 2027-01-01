@@ -98,7 +98,11 @@ struct ActionsMenu: View {
                     }
                 }
             }
-            Button("Bluetooth", systemImage: "headphones") { remote.run(.bluetooth) }
+            let onBluetooth = remote.state.isOnBluetooth
+            Button(onBluetooth ? "Sound to TV" : "Sound to Bluetooth", systemImage: onBluetooth ? "tv" : "headphones") {
+                remote.setSound(onBluetooth: !onBluetooth)
+            }
+            Button("Bluetooth Devices", systemImage: "dot.radiowaves.left.and.right") { remote.openBluetoothDevices() }
             Section {
                 let isScreenOff = remote.state.power == .screenOff
                 Button(isScreenOff ? "Screen On" : "Screen Off", systemImage: isScreenOff ? "sun.max" : "moon") {

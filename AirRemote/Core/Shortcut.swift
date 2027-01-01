@@ -4,7 +4,10 @@ struct Shortcut: Codable, Hashable, Identifiable, Sendable {
         case key(RemoteKey)
         case app(String)
         case input(String)
+        /// Opens the TV's list of Bluetooth devices.
         case bluetooth
+        /// Switches the sound between Bluetooth and the TV.
+        case bluetoothSound
         case power
         case screenOff
     }
@@ -27,7 +30,8 @@ struct Shortcut: Codable, Hashable, Identifiable, Sendable {
         switch action {
         case .key(let key): key.symbol
         case .app, .input: nil
-        case .bluetooth: "headphones"
+        case .bluetooth: "dot.radiowaves.left.and.right"
+        case .bluetoothSound: "headphones"
         case .power: "power"
         case .screenOff: "moon"
         }
@@ -38,7 +42,8 @@ struct Shortcut: Codable, Hashable, Identifiable, Sendable {
     static let browser = Shortcut("Web Browser", .app("com.webos.app.browser"))
     static let youTube = Shortcut("YouTube", .app("youtube.leanback.v4"))
     static let power = Shortcut("Power", .power)
-    static let bluetooth = Shortcut("Bluetooth", .bluetooth)
+    static let bluetooth = Shortcut("Bluetooth Devices", .bluetooth)
+    static let bluetoothSound = Shortcut("Sound to Bluetooth", .bluetoothSound)
     static let screenOff = Shortcut("Screen Off", .screenOff)
 
     static let defaults = [settings, netflix, browser, youTube, power]
@@ -47,7 +52,7 @@ struct Shortcut: Codable, Hashable, Identifiable, Sendable {
     static let limit = 5
 
     /// Choices that exist on every TV, connected or not.
-    static let builtIn: [Shortcut] = defaults + [bluetooth, screenOff] + [
+    static let builtIn: [Shortcut] = defaults + [bluetoothSound, bluetooth, screenOff] + [
         RemoteKey.home, .back, .quickSettings, .mute, .volumeDown, .volumeUp, .play, .pause,
         .channelDown, .channelUp, .guide, .captions, .inputPicker,
     ].map { Shortcut($0.title, .key($0)) }

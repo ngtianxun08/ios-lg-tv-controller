@@ -58,6 +58,33 @@ extension Remote {
         request(SSAPURI.setMute, ["mute": .bool(muted)], orNotice: "The sound can't be muted on this TV.")
     }
 
+    /// Sends the sound to Bluetooth headphones, or back to where it went before.
+    func setSound(onBluetooth: Bool) {
+        perform { connection in
+            self.soundSwitch?.cancel()
+            self.soundSwitch = Task {
+                do {
+                    let output = onBluetooth ? TVState.bluetooth : self.state.speaker
+                    try await connection.client.request(SSAPURI.setSoundOutput, ["output": .string(output)])
+                    // Without headphones, the TV accepts this, too, but goes back to its speakers at once.
+                    try await Task.sleep(for: .seconds(1.5))
+                    if onBluetooth, self.state.soundOutput != nil, !self.state.isOnBluetooth {
+                        self.notice = "No Bluetooth device is connected. Choose one on the TV."
+                        self.openBluetoothDevices()
+                    } else if !onBluetooth, self.state.volume == 0 {
+                        // TVs remember a volume for every output.
+                        self.notice = "The sound is back on the TV, but its volume is 0."
+                    }
+                } catch SSAPError.refused {
+                    self.notice = onBluetooth
+                        ? "This TV can't send its sound to Bluetooth." : "The TV couldn't switch its sound."
+                } catch {
+                    // The connection is gone, or the user has switched again.
+                }
+            }
+        }
+    }
+
     // MARK: Text
 
     /// Makes the text field on the TV contain `text`.
@@ -155,6 +182,7 @@ extension Remote {
         case .app(let id): launch(id, title: shortcut.title)
         case .input(let id): show(id, title: shortcut.title)
         case .bluetooth: openBluetoothDevices()
+        case .bluetoothSound: setSound(onBluetooth: !isOn(shortcut))
         case .power: togglePower()
         case .screenOff: setScreen(on: isOn(shortcut))
         }
@@ -162,7 +190,11 @@ extension Remote {
 
     /// Whether the shortcut has switched something on that it switches off next time.
     func isOn(_ shortcut: Shortcut) -> Bool {
-        shortcut.action == .screenOff && state.power == .screenOff
+        switch shortcut.action {
+        case .bluetoothSound: state.isOnBluetooth
+        case .screenOff: state.power == .screenOff
+        case .key, .app, .input, .bluetooth, .power: false
+        }
     }
 
     func run(_ command: VoiceCommand) {
