@@ -99,7 +99,7 @@ final class RemoteUITests: XCTestCase {
         let pad = element("Touchpad")
         waitFor(pad)
         snapshot("04 Pad")
-        drag(on: pad, from: (0.3, 0.6), to: (0.6, 0.4))
+        drag(on: pad, from: (0.2, 0.7), to: (0.7, 0.3))
         wait { self.tv.pointerFrames.contains { $0.hasPrefix("type:move") } }
         pad.tap()
         wait { self.tv.pointerFrames.last == "type:click\n\n" }
@@ -127,34 +127,22 @@ final class RemoteUITests: XCTestCase {
     func testSwipes() {
         launch(isPaired: true)
         choose("Air Mouse")
-        tap("Swipe")
-        let pad = element("Swipe Pad")
+        tap("Pad")
+        let pad = element("Touchpad")
         waitFor(pad)
-        snapshot("15 Swipe")
-        pad.swipeUp()
-        pad.swipeLeft()
+        flick(pad, dx: 0, dy: -120)
+        flick(pad, dx: -120, dy: 0)
         pad.tap()
-        pad.swipeRight()
-        pad.swipeDown()
+        flick(pad, dx: 120, dy: 0)
+        flick(pad, dx: 0, dy: 120)
         pad.twoFingerTap()
         pad.tap(withNumberOfTaps: 1, numberOfTouches: 3)
         let presses = ["UP", "LEFT", "ENTER", "RIGHT", "DOWN", "BACK", "HOME"].map { "type:button\nname:\($0)\n\n" }
         wait { self.tv.pointerFrames == presses }
 
-        // Keeping the finger down goes on in the same direction.
-        let start = pad.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3))
-        let end = pad.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6))
-        start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .default, thenHoldForDuration: 2)
-        wait { self.tv.pointerFrames.count >= presses.count + 5 }
-        pause(0.5)
-        let count = tv.pointerFrames.count
-        pause(1)
-        XCTAssertEqual(tv.pointerFrames.count, count, "It went on after the finger had left.")
-        XCTAssertEqual(Set(tv.pointerFrames.dropFirst(presses.count)), ["type:button\nname:DOWN\n\n"])
-
         tap("Help")
-        waitFor(element(startingWith: "Swipe to move the selection"))
-        snapshot("16 Swipe Help")
+        waitFor(element(startingWith: "Slide a finger to move"))
+        snapshot("15 Pad Help")
     }
 
     func testKeys() {
@@ -335,6 +323,13 @@ final class RemoteUITests: XCTestCase {
         let end = element.coordinate(withNormalizedOffset: CGVector(dx: end.x, dy: end.y))
         element.coordinate(withNormalizedOffset: CGVector(dx: start.x, dy: start.y))
             .press(forDuration: 0.05, thenDragTo: end)
+    }
+
+    /// Much quicker than a drag, which would move the pointer.
+    private func flick(_ element: XCUIElement, dx: Double, dy: Double) {
+        let middle = element.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        let end = middle.withOffset(CGVector(dx: dx, dy: dy))
+        middle.press(forDuration: 0.05, thenDragTo: end, withVelocity: 4000, thenHoldForDuration: 0)
     }
 
     /// Where a finger would go. `tap()` picks a corner of keys that aren't rectangles, which belongs to another key.

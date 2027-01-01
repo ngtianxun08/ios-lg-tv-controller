@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// Moves the TV's pointer with a finger or by pointing the phone, or its selection with swipes.
+/// Moves the TV's pointer, with a finger or by pointing the phone.
 struct AirMousePanel: View {
-    enum Control: String { case movement, pad, swipe }
+    enum Control: String { case movement, pad }
 
     @AppStorage("pointerControl") private var control = Control.pad
     @State private var isShowingHelp = false
@@ -10,8 +10,7 @@ struct AirMousePanel: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 14) {
-                SegmentedToggle(
-                    selection: $control, choices: [(.movement, "Movement"), (.pad, "Pad"), (.swipe, "Swipe")])
+                SegmentedToggle(selection: $control, choices: [(.movement, "Movement"), (.pad, "Pad")])
                 Button { isShowingHelp = true } label: {
                     Image(systemName: "questionmark")
                         .font(.headline)
@@ -31,8 +30,7 @@ struct AirMousePanel: View {
 
             switch control {
             case .movement: MotionPad()
-            case .pad: Pad(swipes: false)
-            case .swipe: Pad(swipes: true)
+            case .pad: Pad()
             }
 
             KeyStrip()
@@ -66,13 +64,9 @@ private struct PointerHelp: View {
         switch control {
         case .pad: [
             ("hand.draw", "Slide a finger to move the pointer. Faster slides go further."),
-            ("hand.tap", "Tap to click. Tap with two fingers to go back, with three for Home."),
+            ("arrow.up.and.down.and.arrow.left.and.right", "A short, quick swipe works like an arrow key."),
+            ("hand.tap", "Tap to click, or for OK after a swipe. Two fingers go back, three go home."),
             ("arrow.up.and.down", "Slide two fingers, or one along the right edge, to scroll."),
-        ]
-        case .swipe: [
-            ("hand.draw", "Swipe to move the selection. Keep the finger down to go on."),
-            ("hand.tap", "Tap for OK. Tap with two fingers to go back, with three for Home."),
-            ("arrow.up.and.down", "Slide two fingers to scroll."),
         ]
         case .movement: [
             ("iphone.gen3.radiowaves.left.and.right", "Hold a finger on the screen and point with the phone."),
@@ -93,9 +87,7 @@ private struct PointerHelp: View {
                     Text(tip.text).foregroundStyle(Theme.ink).fixedSize(horizontal: false, vertical: true)
                 }
             }
-            if control != .swipe {
-                Text("Change the speed in Settings.").font(.footnote).foregroundStyle(Theme.faintInk)
-            }
+            Text("Change the speed in Settings.").font(.footnote).foregroundStyle(Theme.faintInk)
         }
         .font(.subheadline)
         .padding(20)
@@ -104,100 +96,83 @@ private struct PointerHelp: View {
     }
 }
 
-/// A touchpad for the TV. A finger moves the pointer or, with swipes, the selection.
+/// A touchpad for the TV. Quick swipes on it are arrow keys.
 private struct Pad: View {
     @Environment(Remote.self) private var remote
-    @AppStorage private var hasBeenUsed: Bool
-    @State private var swipe = Swipe()
-    /// The arrow key that repeats until the finger lifts.
-    @State private var heldKey: RemoteKey?
-    private let swipes: Bool
+    @AppStorage("hasUsedPad") private var hasUsedPad = false
+    @State private var finger = PadFinger()
+    @State private var swipe = (key: RemoteKey.up, count: 0)
     private let preferences = Preferences()
 
-    init(swipes: Bool) {
-        self.swipes = swipes
-        _hasBeenUsed = AppStorage(wrappedValue: false, swipes ? "hasSwiped" : "hasUsedPad")
-    }
-
     var body: some View {
-        TouchSurface(hasRail: !swipes) { event in
+        TouchSurface { event in
             switch event {
-            case let .move(dx, dy, _) where swipes:
-                guard let key = swipe.key(afterMoving: dx, dy) else { break }
-                press(key)
-                heldKey = key
+            case let .touch(pause):
+                finger.touch(afterPause: pause)
             case let .move(dx, dy, duration):
-                let delta = PadMotion.pointerDelta(dx: dx, dy: dy, duration: duration, speed: preferences.padSpeed)
-                remote.movePointer(dx: delta.dx, dy: delta.dy)
-            case let .scroll(dx, dy):
-                heldKey = nil
-                let direction = preferences.reversesScrolling ? -1.0 : 1
-                remote.scroll(dx: dx * direction, dy: dy * direction)
-            case .tap(fingers: 1): select()
-            case .tap(fingers: 2): press(.back)
-            case .tap(fingers: 3): press(.home)
+                let speed = preferences.padSpeed
+                if let event = finger.move(dx: dx, dy: dy, duration: duration, pointerSpeed: speed) { send(event) }
+            case let .lift(pause):
+                for event in finger.lift(afterPause: pause) { send(event) }
+            case .tap(fingers: 1): send(finger.tap)
+            case .tap(fingers: 2): send(.press(.back))
+            case .tap(fingers: 3): send(.press(.home))
             case .tap: break
-            case .lift:
-                swipe = Swipe()
-                heldKey = nil
+            case let .scroll(dx, dy):
+                let direction = preferences.reversesScrolling ? -1.0 : 1
+                send(.scroll(dx: dx * direction, dy: dy * direction))
             }
-            if !hasBeenUsed { hasBeenUsed = true }
+            if !hasUsedPad { hasUsedPad = true }
         }
-        .task(id: heldKey) {
-            guard let heldKey else { return }
-            await repeatWhileHeld { press(heldKey) }
-        }
-        .overlay(alignment: .trailing) { if !swipes { scrollRail } }
-        .overlay { if swipes { arrows } }
+        .overlay(alignment: .trailing) { scrollRail }
+        .overlay { swipedArrow }
         .overlay {
-            if !hasBeenUsed {
-                Text(swipes ? "Swipe to move, tap for OK" : "Slide to move, tap to click")
+            if !hasUsedPad {
+                Text("Slide to move, tap to click\nSwipe quickly for the arrow keys")
                     .font(.subheadline)
                     .foregroundStyle(Theme.faintInk)
+                    .multilineTextAlignment(.center)
+                    .lineSpacing(6)
                     .allowsHitTesting(false)
             }
         }
         .accessibilityElement()
-        .accessibilityLabel(swipes ? "Swipe Pad" : "Touchpad")
-        .accessibilityHint(
-            swipes ? "Swipe to move the selection. Tap for OK." : "Slide to move the pointer. Tap to click.")
+        .accessibilityLabel("Touchpad")
+        .accessibilityHint("Slide to move the pointer. Tap to click. Swipe quickly for the arrow keys.")
         .accessibilityAddTraits(.allowsDirectInteraction)
-        .accessibilityAction { select() }
+        .accessibilityAction { send(finger.tap) }
     }
 
-    private func select() {
-        if swipes { return press(.ok) }
-        Haptics.tap()
-        remote.click()
-    }
-
-    private func press(_ key: RemoteKey) {
-        Haptics.tap()
-        remote.press(key)
-    }
-
-    /// Marks the four directions. The one of a swipe lights up.
-    private var arrows: some View {
-        VStack {
-            arrow(.up)
-            Spacer()
-            HStack {
-                arrow(.left)
-                Spacer()
-                arrow(.right)
-            }
-            Spacer()
-            arrow(.down)
+    private func send(_ event: PointerEvent) {
+        switch event {
+        case let .move(dx, dy):
+            remote.movePointer(dx: dx, dy: dy)
+        case let .scroll(dx, dy):
+            remote.scroll(dx: dx, dy: dy)
+        case .click:
+            Haptics.tap()
+            remote.click()
+        case let .press(key):
+            Haptics.tap()
+            remote.press(key)
+            if [.up, .down, .left, .right].contains(key) { swipe = (key, swipe.count + 1) }
         }
-        .font(.title3.weight(.bold))
-        .padding(18)
-        .allowsHitTesting(false)
     }
 
-    private func arrow(_ key: RemoteKey) -> some View {
-        Image(systemName: key.symbol ?? "")
-            .foregroundStyle(key == heldKey ? Theme.lavender : Theme.outline)
-            .animation(.easeOut(duration: 0.2), value: heldKey)
+    /// Flashes the direction of a swipe, because the pointer doesn't move with it.
+    private var swipedArrow: some View {
+        Image(systemName: swipe.key.symbol ?? "")
+            .font(.system(size: 54, weight: .semibold))
+            .foregroundStyle(Theme.lavender)
+            .keyframeAnimator(initialValue: 0.0, trigger: swipe.count) { arrow, opacity in
+                arrow.opacity(opacity)
+            } keyframes: { _ in
+                KeyframeTrack {
+                    MoveKeyframe(1.0)
+                    LinearKeyframe(0.0, duration: 0.5, timingCurve: .easeIn)
+                }
+            }
+            .allowsHitTesting(false)
     }
 
     private var scrollRail: some View {

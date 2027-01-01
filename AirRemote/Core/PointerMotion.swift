@@ -16,30 +16,6 @@ enum PadMotion {
     }
 }
 
-/// Turns finger movement into arrow keys, one for every swipe.
-struct Swipe {
-    /// How far a finger has to slide, in points.
-    static let distance = 30.0
-
-    private var travel = (dx: 0.0, dy: 0.0)
-    private var latest: RemoteKey?
-
-    /// Returns a key as soon as the direction is clear, and another one only when the finger turns.
-    mutating func key(afterMoving dx: Double, _ dy: Double) -> RemoteKey? {
-        travel.dx += dx
-        travel.dy += dy
-        let isVertical = abs(travel.dy) > abs(travel.dx)
-        let (along, across) = isVertical ? (travel.dy, travel.dx) : (travel.dx, travel.dy)
-        guard abs(along) >= Self.distance else { return nil }
-        travel = (0, 0)
-        let key: RemoteKey = isVertical ? (along < 0 ? .up : .down) : (along < 0 ? .left : .right)
-        // Thumbs swipe in a curve, which doesn't count as a turn.
-        guard latest == nil || (key != latest && abs(along) > 2 * abs(across)) else { return nil }
-        latest = key
-        return key
-    }
-}
-
 struct Vector3: Hashable, Sendable {
     var x: Double, y: Double, z: Double
 

@@ -35,7 +35,8 @@ struct KeyButton<Label: View>: View {
             )
             .task(id: isPressed) {
                 guard isPressed else { return hasSent = false }
-                if key.repeats { await repeatWhileHeld { press() } }
+                guard key.repeats, (try? await Task.sleep(for: .milliseconds(450))) != nil else { return }
+                repeat { press() } while (try? await Task.sleep(for: .milliseconds(120))) != nil
             }
             .accessibilityElement()
             .accessibilityLabel(key.title)
@@ -47,11 +48,4 @@ struct KeyButton<Label: View>: View {
         Haptics.tap()
         remote.press(key)
     }
-}
-
-/// Repeats a key that was pressed until the task is cancelled.
-@MainActor
-func repeatWhileHeld(_ press: @MainActor () -> Void) async {
-    guard (try? await Task.sleep(for: .milliseconds(450))) != nil else { return }
-    repeat { press() } while (try? await Task.sleep(for: .milliseconds(120))) != nil
 }

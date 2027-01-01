@@ -2,8 +2,8 @@
 
 An iPhone remote for LG webOS TVs. It talks to the TV directly over your Wi-Fi, without an account or a cloud service.
 
-- **Air Mouse** moves the TV's pointer with a touchpad, or by pointing the iPhone like LG's Magic Remote. Choose Swipe
-  to move through menus as with the arrow keys. A tap with two fingers goes back, one with three goes home.
+- **Air Mouse** moves the TV's pointer with a touchpad, or by pointing the iPhone like LG's Magic Remote. On the touchpad,
+  a quick swipe works like an arrow key. A tap with two fingers goes back, one with three goes home.
 - **Remote** has the D-pad, numbers, volume, channels and media keys. Volume, channel and arrow keys repeat while held.
 - **Keyboard** types into the text field that is open on the TV.
 - **Apps** opens any installed app or switches the input.

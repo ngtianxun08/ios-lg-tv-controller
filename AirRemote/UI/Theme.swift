@@ -91,9 +91,6 @@ struct SegmentedToggle<Choice: Hashable>: View {
                 } label: {
                     Text(choice.title)
                         .font(.callout.weight(.semibold))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.75)
-                        .padding(.horizontal, 6)
                         .foregroundStyle(isSelected ? .white : Theme.faintInk)
                         .frame(maxWidth: .infinity, minHeight: 44)
                         .background {

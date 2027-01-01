@@ -2,41 +2,39 @@ import SwiftUI
 
 /// Reports fingers the way a touchpad does. SwiftUI's gestures can't tell one finger from two.
 struct TouchSurface: UIViewRepresentable {
-    /// Whether a finger along the right edge scrolls.
-    let hasRail: Bool
     let onEvent: (TouchSurfaceView.Event) -> Void
 
     func makeUIView(context: Context) -> TouchSurfaceView { TouchSurfaceView() }
-
-    func updateUIView(_ view: TouchSurfaceView, context: Context) {
-        view.hasRail = hasRail
-        view.onEvent = onEvent
-    }
+    func updateUIView(_ view: TouchSurfaceView, context: Context) { view.onEvent = onEvent }
 }
 
 final class TouchSurfaceView: UIView {
+    /// What the fingers do, with pauses and durations in seconds.
     enum Event {
+        /// A finger touches the surface, a while after the last one left it.
+        case touch(afterPause: Double)
+        /// A single finger moves. The duration is the time since it moved last.
         case move(dx: Double, dy: Double, duration: Double)
-        case scroll(dx: Double, dy: Double)
-        /// A short touch that stayed in its place.
+        /// That finger leaves, a while after it moved last.
+        case lift(afterPause: Double)
+        /// A short touch that stays in its place.
         case tap(fingers: Int)
-        /// The last finger left.
-        case lift
+        case scroll(dx: Double, dy: Double)
     }
 
-    /// Touches that start this close to the right edge scroll if there is a rail.
+    /// Touches that start this close to the right edge scroll.
     static let railWidth = 40.0
     private static let scrollStep = 12.0
 
-    var hasRail = false
     var onEvent: (Event) -> Void = { _ in }
 
     /// In the order they touched the screen. Movement follows the first.
     private var fingers: [UITouch] = []
-    /// The most fingers at once since the first one touched the screen.
+    /// The most fingers at once since the first one touched the surface.
     private var mostFingers = 0
     private var began = 0.0
     private var latest = 0.0
+    private var ended = 0.0
     private var travel = CGVector.zero
     private var hasMoved = false
     private var isScrolling = false
@@ -66,7 +64,8 @@ final class TouchSurfaceView: UIView {
             began = touch.timestamp
             latest = began
             mostFingers = 0
-            isScrolling = hasRail && touch.location(in: self).x > bounds.width - Self.railWidth
+            isScrolling = touch.location(in: self).x > bounds.width - Self.railWidth
+            onEvent(.touch(afterPause: began - ended))
         }
         fingers += touches
         mostFingers = max(mostFingers, fingers.count)
@@ -90,6 +89,8 @@ final class TouchSurfaceView: UIView {
         if !hasMoved {
             guard hypot(travel.dx, travel.dy) > (fingers.count > 1 ? Self.scrollStep : 5) else { return }
             hasMoved = true
+            // A swipe to the left often starts on the rail.
+            if mostFingers == 1, abs(travel.dx) > abs(travel.dy) { isScrolling = false }
             if !isScrolling { travel = .zero }
         }
         if isScrolling {
@@ -109,21 +110,25 @@ final class TouchSurfaceView: UIView {
     }
 
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
-        let time = (touches.first?.timestamp ?? .infinity) - began
-        // Several fingers don't touch and leave at quite the same time. A single one on the rail only scrolls.
-        lift(touches, isTap: !hasMoved && (mostFingers > 1 ? time < 0.4 : time < 0.3 && !isScrolling))
+        lift(touches)
+        guard fingers.isEmpty else { return }
+        if !hasMoved {
+            // Several fingers don't touch and leave at quite the same time. A single one on the rail only scrolls.
+            let isTap = mostFingers > 1 ? ended - began < 0.4 : ended - began < 0.3 && !isScrolling
+            if isTap { onEvent(.tap(fingers: mostFingers)) }
+        } else if !isScrolling {
+            onEvent(.lift(afterPause: ended - latest))
+        }
     }
 
     override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
-        lift(touches, isTap: false)
+        lift(touches)
     }
 
-    private func lift(_ touches: Set<UITouch>, isTap: Bool) {
+    private func lift(_ touches: Set<UITouch>) {
         fingers.removeAll(where: touches.contains)
-        guard fingers.isEmpty else { return }
-        glow.opacity = 0
-        if isTap { onEvent(.tap(fingers: mostFingers)) }
-        onEvent(.lift)
+        if let touch = touches.first { ended = touch.timestamp }
+        if fingers.isEmpty { glow.opacity = 0 }
     }
 
     private func showGlow() {
