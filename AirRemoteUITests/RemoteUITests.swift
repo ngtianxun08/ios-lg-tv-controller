@@ -99,12 +99,14 @@ final class RemoteUITests: XCTestCase {
         let pad = element("Touchpad")
         waitFor(pad)
         snapshot("04 Pad")
-        drag(on: pad, from: (0.3, 0.6), to: (0.6, 0.4))
+        drag(on: pad, from: (0.2, 0.7), to: (0.7, 0.3))
         wait { self.tv.pointerFrames.contains { $0.hasPrefix("type:move") } }
         pad.tap()
         wait { self.tv.pointerFrames.last == "type:click\n\n" }
         drag(on: pad, from: (0.98, 0.3), to: (0.98, 0.7))
         wait { self.tv.pointerFrames.last?.hasPrefix("type:scroll\ndx:0\ndy:") == true }
+        pad.twoFingerTap()
+        wait { self.tv.pointerFrames.last == "type:button\nname:BACK\n\n" }
         tap("Volume Up")
         wait { self.tv.level == 13 }
 
@@ -120,6 +122,27 @@ final class RemoteUITests: XCTestCase {
         snapshot("06 Help")
         tapBeside(height: 0.8)
         waitUntilGone(element(startingWith: "Hold a finger on the screen"))
+    }
+
+    func testSwipes() {
+        launch(isPaired: true)
+        choose("Air Mouse")
+        tap("Pad")
+        let pad = element("Touchpad")
+        waitFor(pad)
+        flick(pad, dx: 0, dy: -120)
+        flick(pad, dx: -120, dy: 0)
+        pad.tap()
+        flick(pad, dx: 120, dy: 0)
+        flick(pad, dx: 0, dy: 120)
+        pad.twoFingerTap()
+        pad.tap(withNumberOfTaps: 1, numberOfTouches: 3)
+        let presses = ["UP", "LEFT", "ENTER", "RIGHT", "DOWN", "BACK", "HOME"].map { "type:button\nname:\($0)\n\n" }
+        wait { self.tv.pointerFrames == presses }
+
+        tap("Help")
+        waitFor(element(startingWith: "Slide a finger to move"))
+        snapshot("15 Pad Help")
     }
 
     func testKeys() {
@@ -193,10 +216,19 @@ final class RemoteUITests: XCTestCase {
         XCTAssertGreaterThan(tv.wakeUps, 0)
     }
 
-    func testOpensTheListOfBluetoothDevices() {
+    func testSwitchesTheSoundAndOpensTheListOfBluetoothDevices() {
         launch(isPaired: true)
         tap("Actions")
-        tap("Bluetooth")
+        tap("Sound to Bluetooth")
+        wait { self.tv.soundOutput == "bt_soundbar" }
+        tap("Actions")
+        waitFor(app.buttons["Sound to TV"])
+        snapshot("17 Sound")
+        tap("Sound to TV")
+        wait { self.tv.soundOutput == "tv_speaker" }
+
+        tap("Actions")
+        tap("Bluetooth Devices")
         wait { self.tv.foregroundAppID == "com.palm.app.settings" }
     }
 
@@ -291,6 +323,13 @@ final class RemoteUITests: XCTestCase {
         let end = element.coordinate(withNormalizedOffset: CGVector(dx: end.x, dy: end.y))
         element.coordinate(withNormalizedOffset: CGVector(dx: start.x, dy: start.y))
             .press(forDuration: 0.05, thenDragTo: end)
+    }
+
+    /// Much quicker than a drag, which would move the pointer.
+    private func flick(_ element: XCUIElement, dx: Double, dy: Double) {
+        let middle = element.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        let end = middle.withOffset(CGVector(dx: dx, dy: dy))
+        middle.press(forDuration: 0.05, thenDragTo: end, withVelocity: 4000, thenHoldForDuration: 0)
     }
 
     /// Where a finger would go. `tap()` picks a corner of keys that aren't rectangles, which belongs to another key.

@@ -39,6 +39,100 @@ import Testing
     }
 }
 
+private extension PadFinger {
+    /// Goes straight and steadily, stops for a moment and leaves. Returns what the TV gets.
+    mutating func slide(
+        _ dx: Double, _ dy: Double, in time: Double, stop: Double = 0.008, rest: Double = 1
+    ) -> [PointerEvent] {
+        let steps = (time * 120).rounded()
+        touch(afterPause: rest)
+        var events: [PointerEvent] = []
+        for _ in 0..<Int(steps) {
+            let event = move(dx: dx / steps, dy: dy / steps, duration: time / steps, pointerSpeed: 1)
+            if let event { events.append(event) }
+        }
+        return events + lift(afterPause: stop)
+    }
+}
+
+@Suite struct PadFingerTests {
+    /// How far to the right the pointer gets.
+    private func distance(_ events: [PointerEvent]) -> Double {
+        var distance = 0.0
+        for case let .move(dx, _) in events { distance += dx }
+        return distance
+    }
+
+    @Test func aQuickSwipeIsAnArrowKey() {
+        var finger = PadFinger()
+        let up = finger.slide(0, -120, in: 0.15)
+        #expect(up == [.press(.up)])
+        let down = finger.slide(20, 120, in: 0.15)
+        #expect(down == [.press(.down)])
+        let left = finger.slide(-120, 30, in: 0.3)
+        #expect(left == [.press(.left)])
+        let right = finger.slide(120, -30, in: 0.08)
+        #expect(right == [.press(.right)])
+    }
+
+    @Test func aSlideMovesThePointer() {
+        var finger = PadFinger()
+        let whole = 72 * PadMotion.pointerDelta(dx: 200.0 / 72, dy: 0, duration: 1.0 / 120, speed: 1).dx
+        // At first it could still be a swipe, but nothing of that way gets lost.
+        let first = finger.slide(200, 0, in: 0.6)
+        #expect(first.count < 40)
+        #expect(abs(distance(first) - whole) < 0.001)
+        // From then on the pointer follows at once.
+        let second = finger.slide(200, 0, in: 0.6)
+        #expect(second.count == 72)
+        #expect(abs(distance(second) - whole) < 0.001)
+    }
+
+    @Test func aPointerInUseGoesBackAfterASwipe() {
+        var finger = PadFinger()
+        _ = finger.slide(200, 0, in: 0.6)
+        let events = finger.slide(100, 0, in: 0.15)
+        #expect(events.count > 10)
+        #expect(events.last == .press(.right))
+        #expect(abs(distance(events)) < 0.001)
+    }
+
+    @Test func otherQuickMovementsMoveAPointerInUse() {
+        var finger = PadFinger()
+        _ = finger.slide(200, 0, in: 0.6)
+        let stopping = finger.slide(100, 0, in: 0.15, stop: 0.08)
+        let longer = finger.slide(100, 0, in: 0.3)
+        let diagonal = finger.slide(80, 75, in: 0.15)
+        for events in [stopping, longer, diagonal] {
+            #expect(distance(events) > 100)
+            #expect(!events.contains(.press(.right)))
+        }
+    }
+
+    @Test func aPointerThatRestedIsHidden() {
+        var finger = PadFinger()
+        _ = finger.slide(200, 0, in: 0.6)
+        let events = finger.slide(100, 0, in: 0.3, rest: 10)
+        #expect(events == [.press(.right)])
+    }
+
+    @Test func aTapIsMeantForWhatMovedLast() {
+        var finger = PadFinger()
+        #expect(finger.tap == .click)
+        _ = finger.slide(100, 0, in: 0.15)
+        #expect(finger.tap == .press(.ok))
+
+        // Slipping a little doesn't bring the pointer back.
+        let slip = finger.slide(8, 0, in: 0.1)
+        #expect(slip == [.press(.ok)])
+        let short = finger.slide(20, 0, in: 0.1)
+        #expect(short.isEmpty)
+
+        _ = finger.slide(200, 0, in: 0.6)
+        #expect(finger.tap == .click)
+    }
+}
+
 @Suite struct PointerMotionTests {
     @Test func fastSwipesTravelFurtherPerPoint() {
         let slow = PadMotion.pointerDelta(dx: 1, dy: 0, duration: 1 / 60, speed: 1).dx

@@ -46,6 +46,8 @@ final class Remote {
     @ObservationIgnored private var wakeUp: Task<Void, Never>?
     /// A press of the power button that waits until we know whether the TV is on.
     @ObservationIgnored var powerPress: Task<Void, Never>?
+    /// Checks what became of the last switch between Bluetooth and the TV's speakers.
+    @ObservationIgnored var soundSwitch: Task<Void, Never>?
     /// Runs while the TV is turning off. Its claims to be on are ignored until then.
     @ObservationIgnored var shutdown: Task<Void, Never>?
     @ObservationIgnored private var enteredPIN: AsyncStream<String>.Continuation?
@@ -271,6 +273,7 @@ final class Remote {
     private static let feeds: [(uri: String, apply: @Sendable (inout TVState, JSON) -> Void)] = [
         (SSAPURI.powerState, { $0.apply(power: $1) }),
         (SSAPURI.volume, { $0.apply(volume: $1) }),
+        (SSAPURI.soundOutput, { $0.apply(soundOutput: $1) }),
         (SSAPURI.foregroundApp, { $0.foregroundAppID = $1["appId"]?.string }),
         (SSAPURI.keyboard, { $0.apply(keyboard: $1) }),
         (SSAPURI.launchPoints, { $0.apply(launchPoints: $1) }),
